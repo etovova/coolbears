@@ -73,6 +73,19 @@ class Original:
         require(self.size == manifest["bytes"], "Archive length mismatch")
         if verify:
             require(whole.hexdigest() == SOURCE_SHA256, "Archive digest mismatch")
+        self.index_blocks(verify)
+
+    @classmethod
+    def from_bytes(cls, data):
+        car = cls.__new__(cls)
+        car.parts = [(data, 0, len(data))]
+        car.starts = [0]
+        car.size = len(data)
+        car.blocks = {}
+        car.index_blocks(True)
+        return car
+
+    def index_blocks(self, verify):
         header_size, start = varint(self.read(0, 10))
         header = self.read(start, header_size)
         # This exact archived CAR uses one DAG-CBOR CIDv1 DAG-PB SHA-256 root.
