@@ -172,7 +172,7 @@ test('Xaman reservations require the verified CoolBears Testnet session and an o
     /Xaman authentication unavailable/);
   a.equal(await authenticatedBuyer(null,clientId,buyer,()=>a.fail()),false);
   const env={CHALLENGE_KEY:secret,JOURNAL:{idFromName:()=>1,get:()=>({fetch:async(u,i)=>{
-    a.deepEqual(JSON.parse(i.body),identity);return Response.json({accepted:true});
+    a.deepEqual(JSON.parse(i.body),{...identity,maxPrice:"10000000"});return Response.json({accepted:true});
   }})}};
   const call=(path,data)=>signer.fetch(new Request('https://orders.internal/'+path,{method:'POST',body:JSON.stringify(data)}),env);
   const regular=await (await call('challenge',{...identity,provider:'xaman'})).json();

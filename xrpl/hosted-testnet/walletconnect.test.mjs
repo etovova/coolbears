@@ -27,7 +27,7 @@ test('XRPL session must authorize the buyer, chain and signing method and be une
     assert.equal(sessionBuyer(s,network),null);
 });
 test('WalletConnect pairs, signs only an expired reservation and submits a single fixed-price offer',async()=>{
-  const input={provider:'walletconnect',buyer,request:crypto.randomUUID()};
+  const input={provider:'walletconnect',buyer,request:crypto.randomUUID(),maxPrice:'35000000'};
   const c=await challenge(input,'fixture',1000), calls=[], handlers={};
   const client={on:(event,fn)=>handlers[event]=fn, session:{getAll:()=>[],get:()=>session},
     async connect({requiredNamespaces}) {
@@ -56,6 +56,8 @@ test('WalletConnect pairs, signs only an expired reservation and submits a singl
   assert.equal(await wc.connect(testId,'Testnet',(...a)=>shown.push(a),signal),buyer);
   assert.deepEqual(shown,[['wc:fixture','local-QR']]);
   const signed={...input,...c,...await wc.signReservation('Testnet',buyer,c.message)};
+  assert.match(c.message,/Maximum NFT price 35 test XRP/);
+  assert.equal(await proof({...signed,maxPrice:'10000000'},'fixture',1010),false);
   assert.equal(await proof(signed,'fixture',1010),true);
   assert.equal(await proof(signed,'fixture',1240),false);
   assert.equal(await proof({...signed,request:crypto.randomUUID()},'fixture',1010),false);

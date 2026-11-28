@@ -1,0 +1,30 @@
+{
+  "slot": "0001",
+  "mint": "FA9F8A37D0C4FFA95689F295C496E4C9886B688B774AEF10BDC24DFC2AD24C52",
+  "payment": "B796752D7ED553338E3FE7A73A0F6C7C897EFB2835FD91BEDE59A2C5CDCC995C",
+  "buyer": "rEmj6VJsnxA2VbpFjmm3Vjgt2hKjRLq11U",
+  "token": "00181B5861BF59313F14DEA41591602DD479FE06B5D378B132EB8005000111E1",
+  "ledger": 72555,
+  "price_drops": 35000000,
+  "buyer_fee_drops": 12,
+  "issuer": "r9uqmjDy85D9Grmyk42PdWoPmaCBY6eNpP",
+  "offer": "3B5B7C41EE8191E9B0344CC59586FBAC0C1FB66F480D64180FFE8190112A5E61",
+  "client": "Independent WalletConnect SignClient",
+  "network": "XRPL Testnet",
+  "site": "https://testnet.coolbears-nfts.com",
+  "independent_checks": [
+    {
+      "operator": "https://s.altnet.rippletest.net:51234/",
+      "ledger_hash": "B4311514091F7AB43110209482B865C7651B9F46165CB3B35338E853B7F2CFA6",
+      "seller_received_drops": 35000000,
+      "buyer_fee_drops": 12
+    },
+    {
+      "operator": "https://testnet.xrpl-labs.com/",
+      "ledger_hash": "B4311514091F7AB43110209482B865C7651B9F46165CB3B35338E853B7F2CFA6",
+      "seller_received_drops": 35000000,
+      "buyer_fee_drops": 12
+    }
+  ],
+  "held_test_pixel_at_mint": false
+}

@@ -201,14 +201,15 @@ async function collectionRequest(buyer,resuming=false){
        if(i+1===tries)throw Error(text(5));
        await new Promise(resolve=>setTimeout(resolve,1800));continue;
      }
-     if(!r.ok){if(v.state==='expired')storage.set(key,null);throw Error(v.error||text(8))}
+     if(!r.ok){if(validUnit(v.price) && account===buyer){unitDrops=v.price;render();}
+       if(v.state==='expired')storage.set(key,null);throw Error(v.error||text(8))}
      return v;
    }
  };
  const isXaman=wallet==='xaman';
  const user=isXaman?xaman.session(status):null;
  if(isXaman && (!user || user.account!==buyer))throw Error('Xaman · '+text(3));
- const identity={buyer,request:id,...(isXaman?{provider:'xaman'}:wallet==='wc'?{provider:'walletconnect'}:{})};
+ const identity={buyer,request:id,maxPrice:unitDrops || '35000000',...(isXaman?{provider:'xaman'}:wallet==='wc'?{provider:'walletconnect'}:{})};
  const proof=await send('challenge',identity,user?.token);
  let pk,signature;
  if(wallet==='wc'){

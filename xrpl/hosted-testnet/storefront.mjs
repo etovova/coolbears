@@ -42,7 +42,7 @@ export default {
             return json({error:'Sign in with Xaman on XRPL Testnet.'},403);
         } catch { return json({error:'Xaman sign-in temporarily unavailable.'},503); }
         return env.ISSUANCE.fetch('https://orders.internal/xaman-challenge',{method:'POST',
-          body:JSON.stringify({buyer:input.buyer,request:input.request})});
+          body:JSON.stringify({buyer:input.buyer,request:input.request,maxPrice:input.maxPrice})});
       }
       return env.ISSUANCE.fetch('https://orders.internal/'+path.split('/').pop(),{method:'POST',body});
     }

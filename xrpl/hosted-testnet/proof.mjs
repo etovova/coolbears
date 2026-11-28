@@ -8,9 +8,9 @@ export function validIdentity(input) {
   return typeof input?.buyer === 'string' && isValidClassicAddress(input.buyer) &&
     input.buyer !== ISSUER && typeof input.request === 'string' && uuid.test(input.request);
 }
-function message({buyer,request,expires,nonce}) {
+function message({buyer,request,expires,nonce,maxPrice}) {
   return ['CoolBears Testnet reservation','Site '+ORIGIN,'Wallet '+buyer,'Order '+request,
-    'Maximum NFT price 10 test XRP','Valid until '+expires,'Nonce '+nonce].join('\n');
+    'Maximum NFT price '+(maxPrice==='35000000'?'35':'10')+' test XRP','Valid until '+expires,'Nonce '+nonce].join('\n');
 }
 async function key(secret) {
   return crypto.subtle.importKey('raw', utf8(secret), {name:'HMAC',hash:'SHA-256'}, false, ['sign','verify']);
