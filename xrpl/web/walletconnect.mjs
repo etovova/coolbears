@@ -74,7 +74,7 @@ export function walletAdapter({loadSdk = () => import('/xrpl/walletconnect-sdk.m
     return {publicKey:response.SigningPubKey,signature:response.TxnSignature};
   }
   async function acceptOffer(network,buyer,quote) {
-    if (quote?.price!=='10000000' || !/^[A-F0-9]{64}$/.test(quote.id) || !Number.isSafeInteger(quote.validThrough) || quote.validThrough<=1)
+    if (!['10000000','35000000'].includes(quote?.price) || !/^[A-F0-9]{64}$/.test(quote.id) || !Number.isSafeInteger(quote.validThrough) || quote.validThrough<=1)
       throw Error('WalletConnect · invalid NFT offer');
     const result=await request(network,buyer,{TransactionType:'NFTokenAcceptOffer',Account:buyer,
       NFTokenSellOffer:quote.id,LastLedgerSequence:quote.validThrough},true);

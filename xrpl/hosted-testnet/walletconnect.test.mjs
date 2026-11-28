@@ -17,7 +17,7 @@ test('WalletConnect exposes only a valid project ID, independently of sales and 
     const status=await (await handle(new Request('https://coolbears-nfts.com/xrpl/api/status'),
       {WALLETCONNECT_PROJECT_ID:given,XAMAN_CLIENT_ID:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'})).json();
     assert.equal(status.walletConnectProjectId,want);assert.ok(status.xamanClientId);
-    assert.equal(status.open,false);assert.equal(status.price,'10000000');
+    assert.equal(status.open,false);assert.equal(status.price,'35000000');
   }
 });
 test('XRPL session must authorize the buyer, chain and signing method and be unexpired',()=>{
@@ -65,7 +65,8 @@ test('WalletConnect pairs, signs only an expired reservation and submits a singl
   for(const patch of [{price:'1'},{id:'abc'},{validThrough:0}]) await assert.rejects(()=>wc.acceptOffer('Testnet',buyer,{...quote,...patch}));
   await assert.rejects(()=>wc.acceptOffer('Mainnet',buyer,quote));
   assert.equal(await wc.acceptOffer('Testnet',buyer,quote),'B'.repeat(64));
+  assert.equal(await wc.acceptOffer('Testnet',buyer,{...quote,price:'35000000'}),'B'.repeat(64));
   handlers.session_delete({topic});assert.deepEqual(changes,[null]);
   await assert.rejects(()=>wc.acceptOffer('Testnet',buyer,quote));
-  assert.deepEqual(calls,['AccountSet','NFTokenAcceptOffer']);
+  assert.deepEqual(calls,['AccountSet','NFTokenAcceptOffer','NFTokenAcceptOffer']);
 });

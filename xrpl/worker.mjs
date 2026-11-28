@@ -20,7 +20,41 @@ export function eligibleMetadata(flags,uri,origin,time,finalRoot) {
     prefixes.push('ipfs://'+finalRoot+'/');
   return prefixes.some(prefix => uri.startsWith(prefix) && /^\d{4}\.json$/.test(uri.slice(prefix.length)));
 }
-export const PRICE = '10000000';
+export const HOLDER_PRICE = '10000000';
+export const PUBLIC_PRICE = '35000000';
+export const validMintPrice = price => price === HOLDER_PRICE || price === PUBLIC_PRICE;
+
+function pixelCollection(env, networkName) {
+  const prefix = 'PIXEL_' + networkName.toUpperCase();
+  const issuer = env[prefix+'_ISSUER'], taxon = env[prefix+'_TAXON'];
+  if (!/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(issuer ?? '') ||
+      !/^(0|[1-9]\d{0,9})$/.test(taxon ?? '') || Number(taxon) > 0xffffffff) return null;
+  if (Number(taxon) === TAXON && issuer === (networkName === 'Mainnet' ? OWNER : env.TEST_ISSUER)) return null;
+  return {issuer, taxon:Number(taxon)};
+}
+
+export async function primaryMintPrice(env, networkName, buyer, ledger, fetchPage) {
+  const collection = pixelCollection(env, networkName);
+  if (!collection) throw Error('Pixel CoolBears collection is not configured');
+  const seen = new Set();
+  let marker;
+  do {
+    const page = await fetchPage({account:buyer, ledger_hash:ledger.hash, limit:400, marker});
+    if (page.validated !== true || page.account !== buyer || page.ledger_hash !== ledger.hash ||
+        !Array.isArray(page.account_nfts)) throw Error('Unconfirmed Pixel ownership');
+    if (!page.account_nfts.every(n => n && typeof n.Issuer === 'string' && Number.isInteger(n.NFTokenTaxon)))
+      throw Error('Incomplete NFT data');
+    if (page.account_nfts.some(n => n.Issuer === collection.issuer && n.NFTokenTaxon === collection.taxon))
+      return HOLDER_PRICE;
+    marker = page.marker;
+    if (marker !== undefined) {
+      const key = JSON.stringify(marker);
+      if (!marker || seen.has(key)) throw Error('Invalid ownership pagination');
+      seen.add(key);
+    }
+  } while (marker !== undefined);
+  return PUBLIC_PRICE;
+}
 export const TAXON = 20270201;
 export const OWNER = 'ra7rAR24tKDsbmaJmikRjgCpoPZtFHsaJr';
 const ID = /^[A-F0-9]{64}$/;
@@ -97,29 +131,30 @@ async function objects(net, method, options, ledger, check) {
     seen.add(JSON.stringify(marker));
   } while (marker);
 }
-function eligible(offer, net, buyer, closeTime) {
+function eligible(offer, net, buyer, closeTime, price) {
   return offer?.LedgerEntryType === 'NFTokenOffer' && offer.Owner === net.issuer &&
-    (offer.Flags & 1) === 1 && offer.Amount === PRICE && (!offer.Destination || offer.Destination === buyer) &&
+    (offer.Flags & 1) === 1 && offer.Amount === price && offer.Destination === buyer &&
     (!offer.Expiration || offer.Expiration > closeTime + 60) && ID.test(offer.NFTokenID) && ID.test(offer.index);
 }
 function decodeURI(hex) {
   if (!/^(?:[0-9a-fA-F]{2}){1,256}$/.test(hex)) return '';
   return new TextDecoder().decode(Uint8Array.from(hex.match(/../g),c=>parseInt(c,16)));
 }
-async function quote(net, buyer, origin, wanted, finalRoot, count = 1) {
+async function quote(net, buyer, origin, wanted, finalRoot, count, env) {
   const ledger=await snapshot(net);
   const l=await rpc(net,'ledger',{ledger_hash:ledger.hash,transactions:false});
   if (!l.validated || l.ledger.ledger_hash!==ledger.hash) throw Error('Invalid ledger');
   const close=l.ledger.close_time;
+  const price=await primaryMintPrice(env,net.name,buyer,ledger,params=>rpc(net,'account_nfts',params));
   const selection = [];
   if (wanted) {
     const result=await rpc(net,'ledger_entry',{index:wanted,ledger_hash:ledger.hash});
     if (!result || !result.validated || result.ledger_hash!==ledger.hash) return null;
     const row={...result.node,index:wanted};
-    if (eligible(row,net,buyer,close)) selection.push(row);
+    if (eligible(row,net,buyer,close,price)) selection.push(row);
   } else {
     await objects(net,'account_objects',{type:'nft_offer'},ledger,page=>{
-      for (const row of page.account_objects) if (eligible(row,net,buyer,close)) selection.push(row);
+      for (const row of page.account_objects) if (eligible(row,net,buyer,close,price)) selection.push(row);
       return false;
     });
   }
@@ -132,7 +167,7 @@ async function quote(net, buyer, origin, wanted, finalRoot, count = 1) {
       if (!offer || token.Issuer!==net.issuer || token.NFTokenTaxon!==TAXON || token.TransferFee!==7000) continue;
       const uri=decodeURI(token.URI);
       if (!eligibleMetadata(token.Flags,uri,origin,(close+946684800)*1000,finalRoot)) continue;
-      rows.push({id:offer.index,token:token.NFTokenID,price:PRICE,ledger:ledger.seq,validThrough:ledger.seq+15});
+      rows.push({id:offer.index,token:token.NFTokenID,price:offer.Amount,ledger:ledger.seq,validThrough:ledger.seq+15});
       offers.delete(token.NFTokenID);
       if (rows.length === count) return true;
     }
@@ -163,7 +198,7 @@ function transactionReceipt(net,tx,hash,offer,buyer) {
   if (tx.meta.TransactionResult!=='tesSUCCESS') return json({state:'failed',result:tx.meta.TransactionResult},409);
   const sale=tx.meta.AffectedNodes.find(n=>n.DeletedNode?.LedgerIndex===offer)?.DeletedNode;
   if (!sale || sale.LedgerEntryType!=='NFTokenOffer' || sale.FinalFields.Owner!==net.issuer ||
-      sale.FinalFields.Amount!==PRICE || !(sale.FinalFields.Flags&1)) return json({state:'mismatch'},409);
+      !validMintPrice(sale.FinalFields.Amount) || (sale.FinalFields.Destination && sale.FinalFields.Destination!==buyer) || !(sale.FinalFields.Flags&1)) return json({state:'mismatch'},409);
   return json({state:'complete',hash,token:sale.FinalFields.NFTokenID,ledger:tx.ledger_index});
 }
 async function reconcile(net,buyer,offer,last,missingHash) {
@@ -423,8 +458,14 @@ export async function handle(request,env,now=Date.now()) {
       await readRanking(env);
       const verified=fingerprint===row.sha256 && Number.isInteger(row.rarity?.rank) && typeof row.rarity.score==='string';
       result=json({verified},verified?200:503);
+    } else if (path==='/xrpl/api/mint-price') {
+      const buyer=url.searchParams.get('buyer') ?? '';
+      if (!/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(buyer)) return json({error:'Invalid buyer'},400);
+      const net=network(env), ledger=await snapshot(net);
+      const price=await primaryMintPrice(env,net.name,buyer,ledger,params=>rpc(net,'account_nfts',params));
+      result=json({buyer,price,ledger:ledger.seq});
     } else if (path==='/xrpl/api/status') {
-      const net=network(env); result=json({network:net.name,issuer:net.issuer,walletConnectProjectId:/^[a-f0-9]{32}$/i.test(env.WALLETCONNECT_PROJECT_ID || '') ? env.WALLETCONNECT_PROJECT_ID : null,xamanClientId:/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(env.XAMAN_CLIENT_ID || '') ? env.XAMAN_CLIENT_ID : null,open:env.SALES_OPEN==='yes',price:PRICE,serverTime:now,revealAt:new Date(REVEAL_AT).toISOString()});
+      const net=network(env); result=json({network:net.name,issuer:net.issuer,walletConnectProjectId:/^[a-f0-9]{32}$/i.test(env.WALLETCONNECT_PROJECT_ID || '') ? env.WALLETCONNECT_PROJECT_ID : null,xamanClientId:/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(env.XAMAN_CLIENT_ID || '') ? env.XAMAN_CLIENT_ID : null,open:env.SALES_OPEN==='yes' && !!pixelCollection(env,net.name),price:PUBLIC_PRICE,holderPrice:HOLDER_PRICE,serverTime:now,revealAt:new Date(REVEAL_AT).toISOString()});
     } else if (path==='/xrpl/api/batch-receipt') {
       const params=url.searchParams, buyer=params.get('buyer'), offers=(params.get('offers') || '').split(',');
       const sequence=Number(params.get('sequence')), last=Number(params.get('last')), hash=params.get('hash');
@@ -448,7 +489,7 @@ export async function handle(request,env,now=Date.now()) {
         if (env.SALES_OPEN!=='yes') return json({error:'Sales closed'},409);
         const count=Number(url.searchParams.get('count') ?? 1);
         if (!Number.isInteger(count) || count<1 || count>8 || (id && count!==1)) return json({error:'Invalid offer count'},400);
-        const q=await quote(net,buyer,env.METADATA_ORIGIN || url.origin,id,env.REVEALED_METADATA_CID,count);
+        const q=await quote(net,buyer,env.METADATA_ORIGIN || url.origin,id,env.REVEALED_METADATA_CID,count,env);
         result=q?json(q):json({error:'No eligible offer'},404);
       }
     } else return response('','text/plain',404);

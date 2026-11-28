@@ -26,7 +26,7 @@ test('reservation binds buyer, request, public site, nonce and lifetime',async()
 });
 
 test('mint requires a single personal 10 XRP sell offer',()=>{
-  const draft={Destination:'buyer',Expiration:100};
+  const draft={Destination:'buyer',Expiration:100,Amount:PRICE};
   const f={Owner:ISSUER,Flags:1,Destination:'buyer',Amount:PRICE,Expiration:100,NFTokenID:'2'.repeat(64)};
   const node={LedgerEntryType:'NFTokenOffer',LedgerIndex:'3'.repeat(64),NewFields:f};
   const meta={AffectedNodes:[{CreatedNode:node}]};
@@ -50,18 +50,18 @@ test('restores completed orders once and reuses released inventory',async()=>{
   const signed=orders.map(o=>({hash:hash(o.n+10),request:o.id,blob:'old',draft:'{}',first_ledger:11,result:'tesSUCCESS',ledger:12}));
   await initialize(storage,deflateSync(JSON.stringify({slot,orders,signed,setup:[{previous:3}]})).toString('base64'));
   const j=new Journal(storage);a.equal(j.order('old6').phase,'sold');
-  const r=j.claim('new','first',30);a.equal(r.n,7);
-  a.throws(()=>j.claim('new','again',30));
+  const r=j.claim('new','first',30,PRICE);a.equal(r.n,7);
+  a.throws(()=>j.claim('new','again',30,PRICE));
   await initialize(storage,null);
   j.close(r,null);
-  a.equal(j.claim('another','next',500).n,7);
+  a.equal(j.claim('another','next',500,PRICE).n,7);
 
   const freshStorage=newStorage();
   const ctx={storage:freshStorage,blockConcurrencyWhile(fn){this.ready=fn();}};
   const fresh=new ResetMintJournal(ctx,{}).journal;
   await ctx.ready;
   a.equal(fresh.order('old6'),undefined);
-  a.equal(fresh.claim('another','new-test-order',600).n,0);
+  a.equal(fresh.claim('another','new-test-order',600,PRICE).n,0);
   const restarted=new ResetMintJournal(ctx,{}).journal;
   await ctx.ready;
   a.equal(restarted.order('new-test-order').n,0);
@@ -116,7 +116,7 @@ test('a never-applied cancellation recovers using the cancelling account sequenc
 });
 
 test('an external cancellation releases the old reservation even if our cancellation finds no offer',async t=>{
-  const row={id:'first',n:11,buyer:'buyer',phase:'open',offer:'1'.repeat(64),
+  const row={id:'first',n:11,buyer:'buyer',phase:'open',price:PRICE,offer:'1'.repeat(64),
     token:'2'.repeat(64),ledger:80,expires:400};
   const pending={request:row.id,hash:'3'.repeat(64),first_ledger:81,
     draft:JSON.stringify({TransactionType:'NFTokenCancelOffer',Account:'operator',NFTokenOffers:[row.offer],LastLedgerSequence:90})};
@@ -210,7 +210,7 @@ test('post-reset journal uses a separate object with an empty inventory',async()
   const env={JOURNAL:{idFromName(name){a.equal(name,ISSUER+':'+RESET_HASH);return id;}}};
   const journal=new MintJournal(ctx,env).journal;
   await ctx.ready;
-  a.equal(journal.claim('buyer','post-reset',1).n,0);
+  a.equal(journal.claim('buyer','post-reset',1,PRICE).n,0);
 });
 
 test('first mint allows an omitted zero NFT counter and rejects an inventory mismatch',async t=>{
@@ -247,10 +247,29 @@ test('a fresh hosted order reaches simulation with the exact mint, URI and direc
     }
     return Response.json({result:{status:'success',...result}});
   });
-  await a.rejects(MintJournal.prototype.stage.call({env,journal:{first:()=>({n:0})}},
-    {phase:'held',n:42,buyer},ledger),/terNO_DELEGATE_PERMISSION/);
-  a.deepEqual([simulated.TransactionType,simulated.Flags,simulated.Account,simulated.Destination,simulated.Amount,
-    simulated.TransferFee,simulated.NFTokenTaxon,simulated.Delegate,Buffer.from(simulated.URI,'hex').toString()],
-    ['NFTokenMint',24,ISSUER,buyer,'10000000',7000,20270201,deriveAddress(env.TESTNET_DELEGATE_PUBLIC_KEY),
-      'ipfs://'+HIDDEN_ROOT+'/0042.json']);
+  for(const price of ['10000000','35000000']) {
+    await a.rejects(MintJournal.prototype.stage.call({env,journal:{first:()=>({n:0})}},
+      {phase:'held',n:42,buyer,price},ledger),/terNO_DELEGATE_PERMISSION/);
+    a.deepEqual([simulated.TransactionType,simulated.Flags,simulated.Account,simulated.Destination,simulated.Amount,
+      simulated.TransferFee,simulated.NFTokenTaxon,simulated.Delegate,Buffer.from(simulated.URI,'hex').toString()],
+      ['NFTokenMint',24,ISSUER,buyer,price,7000,20270201,deriveAddress(env.TESTNET_DELEGATE_PUBLIC_KEY),
+        'ipfs://'+HIDDEN_ROOT+'/0042.json']);
+  }
+});
+
+test('migrating existing orders preserves their locked prices and request history',async()=>{
+  const storage=newStorage(), j=new Journal(storage);
+  await initialize(storage,null,true);
+  // Reproduce the schema from before per-buyer pricing.
+  j.exec('ALTER TABLE orders DROP COLUMN price');
+  j.exec("INSERT INTO slot(n,state) VALUES(0,'held')");
+  j.exec("INSERT INTO orders(id,buyer,n,phase,expires) VALUES('old','first',0,'held',100)");
+  await initialize(storage,null,true);
+  await initialize(storage,null,true);
+  a.equal(j.order('old').price,'10000000');
+  j.close(j.order('old'),null);
+  a.equal(j.claim('second','regular',100,'35000000').price,'35000000');
+  a.equal(j.order('old').price,'10000000');
+  a.throws(()=>j.claim('third','invalid',100,'1'));
+  a.equal(j.order('invalid'),undefined);
 });

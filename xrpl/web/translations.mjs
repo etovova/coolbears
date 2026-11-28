@@ -1,6 +1,6 @@
 export default {
   "en": {
-    "mintFeeNote": "10 XRP per NFT plus the network fee.",
+    "mintFeeNote": "Primary mint per NFT: 10 XRP with a Pixel CoolBears in this wallet, 35 XRP otherwise. Network fee extra.",
     "navMint": "Mint",
     "navReveal": "Reveal",
     "navCollection": "Collection",
@@ -9,7 +9,7 @@ export default {
     "kicker": "10,000 UNIQUE BEARS • XRP LEDGER",
     "heroLine1": "EVERYONE GETS A BEAR.",
     "heroLine2": "NOT EVERYONE GETS A LEGEND.",
-    "heroText": "CoolBears · XRP Ledger · 10 XRP / NFT",
+    "heroText": "CoolBears · XRP Ledger · 10–35 XRP / NFT",
     "mintNow": "MINT COOLBEARS",
     "statPrice": "Mint price",
     "statSupply": "Total supply",
@@ -65,7 +65,7 @@ export default {
     "privacy": "Privacy"
   },
   "ru": {
-    "mintFeeNote": "10 XRP за NFT плюс комиссия сети.",
+    "mintFeeNote": "При каждом минте один NFT стоит 10 XRP, если в этом кошельке есть Pixel CoolBears, и 35 XRP в остальных случаях. Комиссия сети оплачивается отдельно.",
     "navMint": "Минт",
     "navReveal": "Раскрытие",
     "navCollection": "Коллекция",
@@ -74,7 +74,7 @@ export default {
     "kicker": "10 000 УНИКАЛЬНЫХ МЕДВЕДЕЙ • XRP LEDGER",
     "heroLine1": "МЕДВЕДЯ ПОЛУЧИТ КАЖДЫЙ.",
     "heroLine2": "ЛЕГЕНДУ — НЕ КАЖДЫЙ.",
-    "heroText": "CoolBears · XRP Ledger · 10 XRP за NFT",
+    "heroText": "CoolBears · XRP Ledger · 10–35 XRP за NFT",
     "mintNow": "МИНТ COOLBEARS",
     "statPrice": "Цена минта",
     "statSupply": "Всего",
@@ -130,7 +130,7 @@ export default {
     "privacy": "Конфиденциальность"
   },
   "zh": {
-    "mintFeeNote": "每个 NFT 的价格为 10 XRP，另加网络费用。",
+    "mintFeeNote": "每次初次铸造时，此钱包持有 Pixel CoolBears 则每枚 10 XRP，否则每枚 35 XRP。网络费另计。",
     "navMint": "铸造",
     "navReveal": "揭晓",
     "navCollection": "系列",
@@ -139,7 +139,7 @@ export default {
     "kicker": "10,000 只独特的熊 • XRP LEDGER",
     "heroLine1": "每个人都能得到一只熊。",
     "heroLine2": "但不是每个人都能得到传奇。",
-    "heroText": "CoolBears · XRP Ledger · 每个 NFT 10 XRP",
+    "heroText": "CoolBears · XRP Ledger · 每个 NFT 10–35 XRP",
     "mintNow": "铸造 COOLBEARS",
     "statPrice": "铸造价格",
     "statSupply": "总量",

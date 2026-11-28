@@ -1,9 +1,9 @@
 import {encode} from 'ripple-binary-codec';
 import {signingFields, signOrder} from './delegate.mjs';
-import {assert, bytes, hex, ID, ISSUER, json, PRICE, utf8} from './common.mjs';
+import {assert, bytes, hex, ID, ISSUER, json, utf8} from './common.mjs';
 import {entry, matchOffer, newOffer, read, removal, rpc, snapshot} from './ledger.mjs';
 import {Journal, initialize} from './journal.mjs';
-import {mintMetadata} from '../worker.mjs';
+import {mintMetadata, primaryMintPrice} from '../worker.mjs';
 import {RESET_HASH, testnetState} from './readiness.mjs';
 import {challenge, proof, validIdentity} from './proof.mjs';
 
@@ -65,7 +65,7 @@ export class MintJournal {
         const metadata=mintMetadata(row.n,(ledger.close+946684800)*1000,this.env.REVEALED_METADATA_CID);
         fields={TransactionType:'NFTokenMint',Flags:metadata.flags,TransferFee:7000,NFTokenTaxon:20270201,URI:hex(utf8(metadata.uri))};
       }
-      Object.assign(fields,{Amount:PRICE,Destination:row.buyer,Expiration:ledger.close+600});
+      Object.assign(fields,{Amount:row.price,Destination:row.buyer,Expiration:ledger.close+600});
     }
     const signer=signingFields(fields.TransactionType,this.env.TESTNET_DELEGATE_PUBLIC_KEY);
     const source=cancelling ? (await read('account_info',ledger,{account:signer.Account})).account_data : root;
@@ -170,7 +170,8 @@ export class MintJournal {
       if (due && !await this.refresh(j.order(due.id),l)) return waiting();
       if (j.first("SELECT COUNT(*) AS n FROM orders WHERE phase IN ('held','open')").n>=16)
         return json({error:'All reservations are in use. Try again shortly.'},429);
-      prior=j.claim(buyer,request,l.close);
+      const price=await primaryMintPrice({...this.env,TEST_ISSUER:ISSUER},'Testnet',buyer,l,params=>rpc('account_nfts',params));
+      prior=j.claim(buyer,request,l.close,price);
       if (!prior) return json({error:'All 10,000 NFTs are sold or reserved.'},409);
     }
     if (prior.phase==='expired') return json({state:'expired',error:'Reservation expired. Start a new mint.'},410);

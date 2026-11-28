@@ -5,7 +5,7 @@ import json
 import re
 
 from ipfs_nft import HIDDEN, choose_root
-from testnet_mint import ISSUER, PRICE, directed_offer, get
+from testnet_mint import ISSUER, directed_offer, get
 
 
 def verify(mint_hash, payment_hash, reveal_report=None, issuer=ISSUER):
@@ -22,8 +22,9 @@ def verify(mint_hash, payment_hash, reveal_report=None, issuer=ISSUER):
     buyer=buy["Account"]
     if (source["TransactionType"],source["Account"],source["NFTokenTaxon"],source["TransferFee"])!=(
         "NFTokenMint",issuer,20270201,7000
-    ) or source["Amount"]!=PRICE or buy["TransactionType"]!="NFTokenAcceptOffer" or buy.get("NFTokenBuyOffer"):
+    ) or source["Amount"] not in ("10000000","35000000") or buy["TransactionType"]!="NFTokenAcceptOffer" or buy.get("NFTokenBuyOffer"):
         raise ValueError("Unexpected collection or checkout terms")
+    price=source["Amount"]
     metadata=bytes.fromhex(source["URI"]).decode("ascii")
     flags=source["Flags"]
     prefixes={8:["https://coolbears-nfts.com/xrpl/metadata/"],24:[f"ipfs://{HIDDEN}/"]}.get(flags,[])
@@ -35,12 +36,12 @@ def verify(mint_hash, payment_hash, reveal_report=None, issuer=ISSUER):
     match=next((m for p in prefixes if (m:=re.fullmatch(re.escape(p)+r"([0-9]{4})\.json",metadata))),None)
     if not match:
         raise ValueError("Unexpected metadata address")
-    original=directed_offer(mint["meta"],source["Destination"],issuer)
+    original=directed_offer(mint["meta"],source["Destination"],issuer,price)
     index=buy["NFTokenSellOffer"]
     paid=[a["DeletedNode"]["FinalFields"] for a in pay["meta"]["AffectedNodes"]
           if a.get("DeletedNode",{}).get("LedgerIndex")==index and a["DeletedNode"]["LedgerEntryType"]=="NFTokenOffer"]
     if len(paid)!=1 or (paid[0]["Amount"],paid[0]["Owner"],paid[0]["Destination"],paid[0]["NFTokenID"])!=(
-            PRICE,issuer,buyer,original["token"]
+            price,issuer,buyer,original["token"]
     ):
         raise ValueError("Purchased offer does not match the minted token")
     changes={}
@@ -50,7 +51,7 @@ def verify(mint_hash, payment_hash, reveal_report=None, issuer=ISSUER):
             fields=node["FinalFields"]
             before=node["PreviousFields"].get("Balance",fields["Balance"])
             changes[fields["Account"]]=int(fields["Balance"])-int(before)
-    if changes.get(issuer)!=int(PRICE) or changes.get(buyer)!=-int(PRICE)-int(buy["Fee"]):
+    if changes.get(issuer)!=int(price) or changes.get(buyer)!=-int(price)-int(buy["Fee"]):
         raise ValueError("Unexpected settlement balances")
     params=dict(account=buyer,ledger_index=pay["ledger_index"],limit=400)
     seen=set()
@@ -66,7 +67,7 @@ def verify(mint_hash, payment_hash, reveal_report=None, issuer=ISSUER):
         seen.add(json.dumps(marker,sort_keys=True))
         params["marker"]=marker
     return {"slot":match[1],"mint":mint_hash,"payment":payment_hash,"buyer":buyer,"token":original["token"],
-            "ledger":pay["ledger_index"],"price_drops":int(PRICE),"buyer_fee_drops":int(buy["Fee"])}
+            "ledger":pay["ledger_index"],"price_drops":int(price),"buyer_fee_drops":int(buy["Fee"])}
 
 
 if __name__=="__main__":
