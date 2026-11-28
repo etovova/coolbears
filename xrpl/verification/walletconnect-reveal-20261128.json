@@ -1,0 +1,36 @@
+{
+  "network": "XRPL Testnet",
+  "slot": "0000",
+  "token": "00181B5861BF59313F14DEA41591602DD479FE06B5D378B11DCDB702000111E0",
+  "issuer": "r9uqmjDy85D9Grmyk42PdWoPmaCBY6eNpP",
+  "delegate": "rERVPWnVB94yk6szLGFpSdxkjwg5oJJ8mb",
+  "owner": "rN6Gvz3VtPdEktHfonv4DRLnKMvWrJTzXz",
+  "grant": "E79CBE621C875AFFB460834780831D33C58D7EE9DE00948AC2AB83A9A7093B7C",
+  "purchase": "009EDB7E7EF4B8FDFCE73E3C0B704CBE240DC1EB3BCDB1E3D261F047C09F883B",
+  "modify": "52EFF65D5F9CA013B9357928F3FF099691911B26A6FD3B9BC771742E2FB1E1D6",
+  "ledger": 70680,
+  "fee_drops": "20",
+  "before": "ipfs://bafybeia6ru6nvpgyzbab7gnp4ne7l7652s4q5mk4cvqh7evump5ifcf7eu/0000.json",
+  "after": "https://cdn.jsdelivr.net/gh/etovova/coolbears@52964f3ce260fb30e32e9f474321a7bb6b75df36/xrpl/verification/testnet-reveal/0000.json",
+  "image": "https://raw.githubusercontent.com/etovova/coolbears/a326488ea4e055312b92b30bde966417f64a2b81/assets/nft/promo-02.webp",
+  "image_sha256": "68cc4ef5b0c3541d0db651ab47e01a5f32d6f3f93f0b368870033bf7a40340b3",
+  "checks": [
+    {
+      "node": "https://s.altnet.rippletest.net:51234/",
+      "ledger": 70680,
+      "ledger_hash": "994233836194FFDCCEA666E4EFD3D58E5A83935A4A89ECC48ED8F81E000BED0F",
+      "before_ledger_hash": "B7BC6D6E8E5FC9833526E20FBF2C6E0354D1847A854437DB8C15157FA2FEE94D",
+      "owner": "rN6Gvz3VtPdEktHfonv4DRLnKMvWrJTzXz",
+      "result": "tesSUCCESS"
+    },
+    {
+      "node": "https://testnet.xrpl-labs.com/",
+      "ledger": 70680,
+      "ledger_hash": "994233836194FFDCCEA666E4EFD3D58E5A83935A4A89ECC48ED8F81E000BED0F",
+      "before_ledger_hash": "B7BC6D6E8E5FC9833526E20FBF2C6E0354D1847A854437DB8C15157FA2FEE94D",
+      "owner": "rN6Gvz3VtPdEktHfonv4DRLnKMvWrJTzXz",
+      "result": "tesSUCCESS"
+    }
+  ],
+  "trigger": "Temporary Testnet-only scheduled Worker. Previously published promotional art."
+}
