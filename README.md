@@ -1,6 +1,6 @@
 # CoolBears
 
-10,000 original CoolBears on XRP Ledger. The price is 10 XRP per NFT. Reveal begins on 1 February 2027 at 00:00 UTC. All originals are included in the allocation.
+10,000 original CoolBears on XRP Ledger. The price is 10 XRP per NFT. All originals are included in the allocation.
 
 [Official site](https://coolbears-nfts.com/) · [Testnet storefront](https://testnet.coolbears-nfts.com/xrpl/) · [Implementation](xrpl/README.md)
 

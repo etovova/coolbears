@@ -2,8 +2,6 @@
 
 The collection contains 10,000 slots numbered 0000 through 9999. A canonical NFT has the issuer configured in worker.mjs, taxon 20270201, the transferable flag (8), TransferFee 7000 (7%) and a permanent HTTPS URI ending in /xrpl/metadata/NNNN.json. A sale offer must ask exactly 10000000 drops. The buyer accepts that offer in GemWallet or CROSSMARK. The application checks the validated ledger before signing and verifies the final transaction before displaying a receipt.
 
-Artwork becomes available at 2027-02-01T00:00:00Z. The Worker checks its own clock on every metadata and image request. A hidden response uses Cache-Control no-store. The new endpoint uses one immutable reference per token and requires no wallet signature at reveal time. Wallets may independently cache the cover.
-
 ## Preparing private assets
 
 Use Python 3 with cryptography installed. Keep inputs, seed and output outside the repository. The seed is a 32-byte random collection allocation secret. Retain it securely to reproduce the same allocation and encryption. Never generate a replacement for an issued collection.
@@ -42,11 +40,11 @@ The browser uses OAuth authorization code with PKCE, keeps the short-lived token
 
 ### First Mainnet mint
 
-The [first NFT template](launch/first-mint.json) mints slot 0000 into the issuer account with a permanent URI. Its hidden artwork uses the same randomized allocation as every other slot. Minting this template creates no sell offer. Publish an offer for 10,000,000 drops as a separate launch action after the owner approves sales.
+The [first NFT template](launch/first-mint.json) mints slot 0000 into the issuer account with a permanent URI. Its slot uses the same randomized allocation as every other slot. Minting this template creates no sell offer. Publish an offer for 10,000,000 drops as a separate launch action after the owner approves sales.
 
 Run `python3 xrpl/first_mint.py` when preparing the first signature. It reads a validated Mainnet ledger, checks the issuer's lifetime mint count, fixes the sequence, fee and expiry, and simulates the transaction. It emits an unsigned transaction only if the simulation succeeds. A fee above 100 drops pauses preparation for review. This check never signs or submits a transaction. If a previous signature has an unknown outcome, reconcile its hash with the ledger before requesting another signature. Re-run the check when the ledger window expires.
 
-The reveal returns each original rarity rank, score and trait frequencies in `properties.rarity`. The existing Top 50 section loads its ranked list after the Worker opens `/xrpl/api/top50`. Its source file is encrypted and follows the same UTC release gate as the artwork. Machine readers of the NFT URLs need access to GET and HEAD on public metadata, artwork and the cover, including when the reader does not present a browser user agent.
+The rarity report includes each original rank, score and trait frequencies in `properties.rarity`. The existing Top 50 section loads its ranked list after the Worker opens `/xrpl/api/top50`. Its source file is encrypted. Machine readers of the NFT URLs need access to GET and HEAD on public metadata, artwork and the cover, including when the reader does not present a browser user agent.
 
 ### Buyer-triggered Testnet pilot
 
@@ -95,7 +93,7 @@ Both services run on the operator's machine. Direct the browser to the loopback 
 
 The public test site at https://testnet.coolbears-nfts.com/ issues a reservation after a wallet signs a site- and order-specific challenge. A second signature accepts the personal offer for 10 test XRP. A fresh browser can recover its wallet's active order. Receipts for the previous Testnet issuer still resolve through the original Worker.
 
-The two Worker configurations in `xrpl/hosted-testnet` cover the Testnet API and browser script. The issuing Worker has no public route. The private Worker holds an Ed25519 delegate key, the reservation challenge key and the SQLite Durable Object binding. The post-reset store checks the validated November Testnet history and the exact NFTokenMint, NFTokenCreateOffer and NFTokenModify grant. Orders on that history use a separate Durable Object ID within the existing namespace. Before reveal, new orders mint transferable, mutable NFTs with individual IPFS metadata links. At reveal, new mints require REVEALED_METADATA_CID on both Testnet services, taken from the verified, published release. Archived orders retain their original identifiers. The Worker signs fixed-price, buyer-directed sell offers. The ledger permission for NFTokenCreateOffer also covers buy offers. After expiry, the delegate cancels the old offer from its own account. Its order journal keeps the signed transaction bytes before submission. It looks up the same hash after a retry. A replacement requires complete ledger history and an unchanged sequence for the account named in the saved draft. Expired offers are reconciled before their NFT returns to inventory.
+The two Worker configurations in `xrpl/hosted-testnet` cover the Testnet API and browser script. The issuing Worker has no public route. The private Worker holds an Ed25519 delegate key, the reservation challenge key and the SQLite Durable Object binding. The post-reset store checks the validated November Testnet history and the exact NFTokenMint, NFTokenCreateOffer and NFTokenModify grant. Orders on that history use a separate Durable Object ID within the existing namespace. The Testnet issuing policy and its metadata configuration are defined in the Worker and covered by the mint tests. Archived orders retain their original identifiers. The Worker signs fixed-price, buyer-directed sell offers. The ledger permission for NFTokenCreateOffer also covers buy offers. After expiry, the delegate cancels the old offer from its own account. Its order journal keeps the signed transaction bytes before submission. It looks up the same hash after a retry. A replacement requires complete ledger history and an unchanged sequence for the account named in the saved draft. Expired offers are reconciled before their NFT returns to inventory.
 
 Build with Node 24 using `npm ci && npm test && npm run build` in that directory. Keep the existing issuer Worker, SQLite namespace, migration tag, object name and secret bindings when updating the deployment. The initial CHECKPOINT secret is a deflated, base64-encoded JSON export of the settled pilot's setup, occupied slots, orders and signed transactions. The bootstrap runs once per fresh database. Recover subsequent orders from the live namespace and its recovery history. The fixed Testnet issuer and network are part of the source.
 
@@ -104,9 +102,9 @@ With the owner’s chosen Mainnet operational address, run `python xrpl/prepare_
 The [public checkout record](verification/hosted-testnet-sale.json) contains the original mint, confirmed payment and ledger number. The browser test used a disposable wallet adapter. It reserved the NFT, resumed the offer after an issuer deployment in a fresh browser, completed payment and recovered the receipt on replay.
 
 
-### Rarity after reveal
+### Rarity reports
 
-Each revealed metadata response links to its public card via `external_url`. The card accepts the four-digit mint number from the metadata URI, shows the original artwork and rank, and lists the collection count and percentage for each of the seven traits. The percentage labeled “Top” is the rank divided by 10,000 and expressed as a percentage. For example, rank 100 is in the top 1%. The original rarity score and trait-frequency data are preserved. Before the server's reveal time, metadata contains only the hidden name, description and cover. The card is available in English, Russian and Chinese.
+Metadata with a rarity report links to its public card via `external_url`. The card accepts the four-digit mint number from the metadata URI, shows the original artwork and rank, and lists the collection count and percentage for each of the seven traits. The percentage labeled “Top” is the rank divided by 10,000 and expressed as a percentage. For example, rank 100 is in the top 1%. The original rarity score and trait-frequency data are preserved. The card is available in English, Russian and Chinese.
 
 The owner page uses XAMAN_CLIENT_ID for wallet login. DelegateSet requests use the separate server-only XAMAN_DELEGATION_API_KEY with its matching XAMAN_API_SECRET. Xaman approval and the issuer’s ledger signature are separate steps.
 
