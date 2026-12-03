@@ -35,6 +35,8 @@ const publicFiles = new Map([
   ['/xrpl/rarity.mjs', ['rarity.mjs', 'text/javascript']],
   ['/xrpl/xaman.mjs', ['xaman.mjs', 'text/javascript']],
   ...['walletconnect.mjs','reservation-envelope.mjs','walletconnect-sdk.mjs'].map(name=>['/xrpl/'+name,[name,'text/javascript']]),
+  ['/xrpl/navigation.mjs', ['navigation.mjs', 'text/javascript']],
+  ['/xrpl/gallery-cover.webp', ['gallery-cover.webp', 'image/webp']],
   ['/xrpl/app.js', ['app.js', 'text/javascript']],
   ['/xrpl/wallet.js', ['wallet.js', 'text/javascript']],
   ['/xrpl/crossmark.js', ['crossmark.js','text/javascript']],
@@ -406,6 +408,7 @@ export async function handle(request,env,now=Date.now()) {
       const [name,type]=publicFiles.get(path);const a=await retrieve(env,name);
       if (a.status!==200) throw Error('Site asset unavailable');
       result=response(a.body,type);
+      if (name==='gallery-cover.webp') result.headers.set('Cache-Control','public, max-age=86400');
       if (name==='home.html') result.headers.set('Content-Security-Policy',security['Content-Security-Policy'].replace('https://xumm.app;',
         'https://xumm.app wss://relay.walletconnect.org wss://relay.walletconnect.com https://verify.walletconnect.com https://verify.walletconnect.org; frame-src https://verify.walletconnect.com https://verify.walletconnect.org;'));
     } else if (path.startsWith('/xrpl/metadata/') || path.startsWith('/xrpl/art/')) {

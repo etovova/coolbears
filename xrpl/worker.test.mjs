@@ -54,9 +54,15 @@ test('the six collection cards use the original pre-reveal cover', async () => {
   const page = await readFile(new URL('./web/index.html', import.meta.url), 'utf8');
   const collection = page.match(/<section id="collection"[\s\S]*?<\/section>/)[0];
   assert.equal((collection.match(/<figure>/g) || []).length, 6);
-  assert.equal((collection.match(/src="\/assets\/brand\/gallery-20261003.png"/g) || []).length, 6);
+  assert.equal((collection.match(/src="\/xrpl\/gallery-cover\.webp"/g) || []).length, 6);
   assert.equal((collection.match(/<figcaption>#\?\?\?\?<\/figcaption>/g) || []).length, 6);
-  assert.doesNotMatch(collection, /promo-|\/gallery\//);
+  const cards = collection.slice(collection.indexOf('<div class="bear-strip">'));
+  assert.doesNotMatch(cards, /loading="lazy"|promo-/);
+  const bytes = await readFile(new URL('../assets/brand/gallery-cover-512.webp', import.meta.url));
+  const image = await request('/xrpl/gallery-cover.webp', {ASSETS:{fetch:()=>new Response(bytes)}});
+  assert.equal(image.headers.get('Content-Type'), 'image/webp');
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()), bytes);
+  assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
 });
 
 test('Xaman is available only with an application ID and the site selects the network',async()=>{
