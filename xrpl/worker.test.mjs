@@ -35,7 +35,7 @@ test('only public routes work and storage failures are retryable',async()=>{
 });
 test('the public sale remains closed on the main domain',async()=>{
  const r=await handle(new Request('https://coolbears-nfts.com/xrpl/api/status'),{NETWORK:'testnet',SALES_OPEN:'yes',TEST_ISSUER:'fixture'});
- const s=await r.json();assert.equal(s.issuer,OWNER);assert.equal(s.open,false);assert.equal(s.network,'Mainnet');assert.equal(s.price,'10000000');
+ const s=await r.json();assert.equal(s.issuer,OWNER);assert.equal(s.open,false);assert.equal(s.network,'Mainnet');assert.equal(s.price,'35000000');
 });
 
 test('public hosts have no mint signer endpoint or single-slot pilot mode',async()=>{
@@ -303,4 +303,59 @@ test('a batch receipt requires a validated parent and its exact NFT sales, even 
   pages=[[]];assert.equal((await fetchReceipt()).state,'pending');
   closed=last;assert.equal((await fetchReceipt()).state,'expired');
   validated=false;assert.equal((await fetchReceipt()).state,'pending');
+});
+
+test('primary price follows the current wallet at one validated ledger on every order', async () => {
+  const {primaryMintPrice} = await import('./worker.mjs');
+  const buyer='r9uqmjDy85D9Grmyk42PdWoPmaCBY6eNpP', ledger={hash:'A'.repeat(64)};
+  const env={PIXEL_MAINNET_ISSUER:OWNER, PIXEL_MAINNET_TAXON:'42'};
+  const pixel={Issuer:OWNER,NFTokenTaxon:42};
+  const first={account:buyer,validated:true,ledger_hash:ledger.hash,
+    account_nfts:[{...pixel,Issuer:buyer},{...pixel,NFTokenTaxon:41}],marker:'more'};
+  let last={...first,marker:undefined,account_nfts:[pixel]};
+  const run=(overrides=env,network='Mainnet')=>primaryMintPrice(overrides,network,buyer,ledger,async q=>{
+    assert.equal(q.ledger_hash,ledger.hash);assert.equal(q.account,buyer);
+    return q.marker ? last : first;
+  });
+  assert.equal(await run(),'10000000');
+  assert.equal(await run(),'10000000');
+  last={...last,account_nfts:[]};
+  assert.equal(await run(),'35000000');
+  for (const problem of [{account:OWNER},{validated:false},{ledger_hash:'wrong'},
+    {marker:'more'},{account_nfts:[{}]}]){
+    const good=last;last={...last,...problem};await assert.rejects(run);last=good;
+  }
+  await assert.rejects(()=>run({}));
+  await assert.rejects(()=>run(env,'Testnet'));
+  await assert.rejects(()=>run({...env,PIXEL_MAINNET_TAXON:'20270201'}));
+});
+
+test('checkout quotes the exact primary offer for the buyer and tier',async t=>{
+  const buyer='r9uqmjDy85D9Grmyk42PdWoPmaCBY6eNpP', id='1'.repeat(64), token='2'.repeat(64);
+  const hash='A'.repeat(64), env={NETWORK:'mainnet',SALES_OPEN:'yes',PIXEL_MAINNET_ISSUER:OWNER,PIXEL_MAINNET_TAXON:'42'};
+  let amount='35000000', holder=false, destination=buyer, seller=OWNER;
+  const valid={validated:true,ledger_hash:hash};
+  t.mock.method(globalThis,'fetch',async (_url,opts)=>{
+    const {method,params:[q]}=JSON.parse(opts.body);
+    let result;
+    switch(method){
+      case 'server_info': result={info:{network_id:0,validated_ledger:{hash,age:1,seq:10}}};break;
+      case 'ledger': result={...valid,ledger:{ledger_hash:hash,close_time:800000000}};break;
+      case 'ledger_entry': result={...valid,node:{LedgerEntryType:'NFTokenOffer',Flags:1,
+        Owner:seller,Destination:destination,Amount:amount,NFTokenID:token}};break;
+      case 'account_nfts': result={...valid,account:q.account,account_nfts:q.account===buyer?
+        (holder?[{Issuer:OWNER,NFTokenTaxon:42}]:[]):[{NFTokenID:token,Issuer:OWNER,NFTokenTaxon:20270201,
+        Flags:24,TransferFee:7000,URI:Buffer.from('ipfs://'+HIDDEN_ROOT+'/0000.json').toString('hex')}]};break;
+      default: throw Error(method);
+    }
+    return Response.json({result});
+  });
+  const quote=()=>request('/xrpl/api/offer?buyer='+buyer+'&offer='+id,env);
+  assert.equal((await (await quote()).json()).price,amount);
+  amount='10000000';assert.equal((await quote()).status,404);
+  holder=true;assert.equal((await (await quote()).json()).price,amount);
+  for (const other of [undefined,OWNER]){
+    destination=other;assert.equal((await quote()).status,404);
+  }
+  destination=buyer;seller=buyer;assert.equal((await quote()).status,404);
 });

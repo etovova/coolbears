@@ -15,3 +15,10 @@ service = "coolbears-testnet-issuer"
 [[services]]
 binding = "LEGACY"
 service = "coolbears-xrpl"
+
+[vars]
+WALLETCONNECT_PROJECT_ID = "1667663be112ed656d80ab5ff736ca7e"
+
+# Public fixture for testing holder pricing on XRPL Testnet.
+PIXEL_TESTNET_ISSUER = "rEmj6VJsnxA2VbpFjmm3Vjgt2hKjRLq11U"
+PIXEL_TESTNET_TAXON = "424211"

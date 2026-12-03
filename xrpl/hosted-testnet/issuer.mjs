@@ -1,9 +1,9 @@
 import {encode} from 'ripple-binary-codec';
 import {signingFields, signOrder} from './delegate.mjs';
-import {assert, bytes, hex, ID, ISSUER, json, PRICE, utf8} from './common.mjs';
+import {assert, bytes, hex, ID, ISSUER, json, utf8} from './common.mjs';
 import {entry, matchOffer, newOffer, read, removal, rpc, snapshot} from './ledger.mjs';
 import {Journal, initialize} from './journal.mjs';
-import {mintMetadata} from '../worker.mjs';
+import {mintMetadata, primaryMintPrice, validMintPrice} from '../worker.mjs';
 import {RESET_HASH, testnetState} from './readiness.mjs';
 import {challenge, proof, validIdentity} from './proof.mjs';
 
@@ -26,7 +26,7 @@ export class MintJournal {
     if (!record && !validIdentity({buyer,request})) return json({error:'Invalid reservation'},400);
     if (this.queued >= 12) return json({error:'Testnet is busy. Retry the same order.'},429);
     this.queued++;
-    const run=this.queue.then(() => record ? this.receipt(input) : this.reserve(buyer,request));
+    const run=this.queue.then(() => record ? this.receipt(input) : this.reserve(buyer,request,input.maxPrice));
     this.queue=run.catch(() => {});
     try { return await run; } finally { this.queued--; }
   }
@@ -65,7 +65,7 @@ export class MintJournal {
         const metadata=mintMetadata(row.n,(ledger.close+946684800)*1000,this.env.REVEALED_METADATA_CID);
         fields={TransactionType:'NFTokenMint',Flags:metadata.flags,TransferFee:7000,NFTokenTaxon:20270201,URI:hex(utf8(metadata.uri))};
       }
-      Object.assign(fields,{Amount:PRICE,Destination:row.buyer,Expiration:ledger.close+600});
+      Object.assign(fields,{Amount:row.price,Destination:row.buyer,Expiration:ledger.close+600});
     }
     const signer=signingFields(fields.TransactionType,this.env.TESTNET_DELEGATE_PUBLIC_KEY);
     const source=cancelling ? (await read('account_info',ledger,{account:signer.Account})).account_data : root;
@@ -142,7 +142,7 @@ export class MintJournal {
     }
     return true;
   }
-  async reserve(buyer,request) {
+  async reserve(buyer,request,maxPrice) {
     const j=this.journal;
     let prior=j.order(request);
     if (prior && prior.buyer!==buyer) return json({error:'Order belongs to another wallet'},403);
@@ -170,11 +170,14 @@ export class MintJournal {
       if (due && !await this.refresh(j.order(due.id),l)) return waiting();
       if (j.first("SELECT COUNT(*) AS n FROM orders WHERE phase IN ('held','open')").n>=16)
         return json({error:'All reservations are in use. Try again shortly.'},429);
-      prior=j.claim(buyer,request,l.close);
+      const price=await primaryMintPrice({...this.env,TEST_ISSUER:ISSUER},'Testnet',buyer,l,params=>rpc('account_nfts',params));
+      if (Number(price)>Number(maxPrice)) return json({error:'The mint price changed. Review the new price and try again.',price},409);
+      prior=j.claim(buyer,request,l.close,price);
       if (!prior) return json({error:'All 10,000 NFTs are sold or reserved.'},409);
     }
     if (prior.phase==='expired') return json({state:'expired',error:'Reservation expired. Start a new mint.'},410);
     if (prior.phase==='sold') return json({state:'sold',id:prior.offer,token:prior.token,slot:prior.n,hash:prior.payment});
+    if (Number(prior.price)>Number(maxPrice)) return json({error:'Review the reserved price and try again.',price:prior.price},409);
     if (prior.phase==='held') {
       await this.stage(prior,l);
       return waiting();
@@ -204,12 +207,13 @@ export default {
       const actor=namespace.get(namespace.idFromName(journalName));
       if (u.pathname==='/receipt')
         return actor.fetch('https://journal.internal/receipt',{method:'POST',body:JSON.stringify(data)});
-      if (!validIdentity(data)) return json({error:'Invalid wallet or order'},400);
+      data.maxPrice ??= '10000000';
+      if (!validIdentity(data) || !validMintPrice(data.maxPrice)) return json({error:'Invalid wallet or order'},400);
       const now=Math.floor(Date.now()/1000);
       if (u.pathname==='/challenge' || u.pathname==='/xaman-challenge')
         return json(await challenge(data,env.CHALLENGE_KEY,now,u.pathname==='/xaman-challenge'));
       if (!await proof(data,env.CHALLENGE_KEY,now)) return json({error:'A fresh wallet signature is required.'},403);
-      return await actor.fetch('https://journal.internal/reserve',{method:'POST',body:JSON.stringify({buyer:data.buyer,request:data.request})});
+      return await actor.fetch('https://journal.internal/reserve',{method:'POST',body:JSON.stringify({buyer:data.buyer,request:data.request,maxPrice:data.maxPrice})});
     } catch (err) {
       console.error('Testnet order:',err.message);
       return json({error:'Testnet mint temporarily unavailable. Retry the same order.'},503);

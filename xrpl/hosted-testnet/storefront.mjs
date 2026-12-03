@@ -21,6 +21,7 @@ async function shortBody(req) {
 export default {
   async fetch(req,env) {
     const url=new URL(req.url), path=url.pathname;
+    const pricing={PIXEL_TESTNET_ISSUER:env.PIXEL_TESTNET_ISSUER,PIXEL_TESTNET_TAXON:env.PIXEL_TESTNET_TAXON};
     if (url.origin!==ORIGIN) return json({error:'Unknown host'},404);
     if (path==='/xrpl/app.js' && ['GET','HEAD'].includes(req.method))
       return new Response(req.method==='GET'?app:null,{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -41,12 +42,13 @@ export default {
             return json({error:'Sign in with Xaman on XRPL Testnet.'},403);
         } catch { return json({error:'Xaman sign-in temporarily unavailable.'},503); }
         return env.ISSUANCE.fetch('https://orders.internal/xaman-challenge',{method:'POST',
-          body:JSON.stringify({buyer:input.buyer,request:input.request})});
+          body:JSON.stringify({buyer:input.buyer,request:input.request,maxPrice:input.maxPrice})});
       }
       return env.ISSUANCE.fetch('https://orders.internal/'+path.split('/').pop(),{method:'POST',body});
     }
+    if (path==='/xrpl/api/mint-price') return handle(req,{...statusEnv,...pricing});
     if (path==='/xrpl/api/status' && ['GET','HEAD'].includes(req.method)) {
-      const status=await (await handle(new Request(url),{...statusEnv,XAMAN_CLIENT_ID:env.XAMAN_CLIENT_ID,WALLETCONNECT_PROJECT_ID:env.WALLETCONNECT_PROJECT_ID})).json();
+      const status=await (await handle(new Request(url),{...statusEnv,...pricing,XAMAN_CLIENT_ID:env.XAMAN_CLIENT_ID,WALLETCONNECT_PROJECT_ID:env.WALLETCONNECT_PROJECT_ID})).json();
       const serviceState=await testnetState();
       const response=json({...status,open:status.open && serviceState==='ready',serviceState,mintMode:'collection'});
       return req.method==='HEAD'?new Response(null,response):response;
@@ -54,9 +56,9 @@ export default {
     if (['/xrpl/api/offer','/xrpl/api/receipt','/xrpl/api/reconcile'].includes(path)) {
       if (path.endsWith('/offer') && !url.searchParams.get('offer'))
         return json({error:'Reserve a personal offer using the Mint button.'},409);
-      const result=await handle(req,{...statusEnv,REVEALED_METADATA_CID:env.REVEALED_METADATA_CID});
+      const result=await handle(req,{...statusEnv,...pricing,REVEALED_METADATA_CID:env.REVEALED_METADATA_CID});
       // Existing purchases from the preceding issuer keep their receipts and recovery windows.
-      if (path.endsWith('/offer') && result.status===404) return env.LEGACY.fetch(req);
+      // Historical purchases still reconcile below. New quotes use this issuer exclusively.
       if (result.status===409 && !path.endsWith('/offer')) return env.LEGACY.fetch(req);
       if (req.method==='GET' && result.status===200 && !path.endsWith('/offer')) {
         const r=await result.clone().json();

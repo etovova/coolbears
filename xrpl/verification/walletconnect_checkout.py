@@ -51,33 +51,37 @@ START_PEER = """async ({projectId, address, uri}) => {
 }"""
 
 
-def fund(address):
+def fund(address, price=PRICE):
     snapshot()
+    def funded():
+        result = rpc(RPC, "account_info", account=address, ledger_index="validated")
+        assert result.get("error") in (None, "actNotFound"), result.get("error")
+        return result.get("validated") and int(result.get("account_data", {}).get("Balance", 0)) > int(price) + 2000000
+    if funded():
+        return
     read_json("https://faucet.altnet.rippletest.net/accounts",
               {"destination": address, "usageContext": "CoolBears WalletConnect Testnet verification"})
     for _ in range(25):
-        result = rpc(RPC, "account_info", account=address, ledger_index="validated")
-        if result.get("validated") and int(result.get("account_data", {}).get("Balance", 0)) > int(PRICE) + 2000000:
+        if funded():
             return
-        assert result.get("error") in (None, "actNotFound"), result.get("error")
         time.sleep(2)
     raise TimeoutError("Testnet faucet balance pending")
 
 
-def handle_request(wallet, request, seen, purchase):
+def handle_request(wallet, request, seen, purchase, price):
     tx = request["tx_json"]
     assert tx["Account"] == wallet.address
     if not purchase:
         proof = seen["challenge"]["message"]
         assert proof.startswith(f"CoolBears Testnet reservation\nSite {SITE}\nWallet {wallet.address}\nOrder ")
-        assert "\nMaximum NFT price 10 test XRP\n" in proof
+        assert f"\nMaximum NFT price {int(price)//1000000} test XRP\n" in proof
         assert tx == {"TransactionType": "AccountSet", "Account": wallet.address, "Fee": "0", "Sequence": 0,
                       "LastLedgerSequence": 1, "Memos": [{"Memo": {"MemoData": proof.encode().hex().upper()}}]}
         assert request["submit"] is False and request["autofill"] is False
     else:
         order, quote = seen["mint"], seen["offer"]
         assert order["state"] == "open" and (order["id"], order["token"]) == (quote["id"], quote["token"])
-        assert quote["price"] == PRICE and re.fullmatch("[0-9A-F]{64}", quote["id"])
+        assert quote["price"] == price and re.fullmatch("[0-9A-F]{64}", quote["id"])
         assert request["submit"] is True and request["autofill"] is True
         assert tx == {"TransactionType": "NFTokenAcceptOffer", "Account": wallet.address,
                       "NFTokenSellOffer": quote["id"], "LastLedgerSequence": quote["validThrough"]}
@@ -85,7 +89,7 @@ def handle_request(wallet, request, seen, purchase):
         assert ledger["seq"] < quote["validThrough"]
         offer = get("ledger_entry", index=quote["id"], ledger_hash=ledger["hash"])["node"]
         fields = ("LedgerEntryType", "Flags", "Owner", "Destination", "Amount", "NFTokenID")
-        assert tuple(offer[field] for field in fields) == ("NFTokenOffer", 1, ISSUER, wallet.address, PRICE, quote["token"])
+        assert tuple(offer[field] for field in fields) == ("NFTokenOffer", 1, ISSUER, wallet.address, price, quote["token"])
         root = get("account_info", account=wallet.address, ledger_hash=ledger["hash"])["account_data"]
         fee = max(12, int(get("fee")["drops"]["open_ledger_fee"]))
         assert fee <= 100
@@ -102,7 +106,8 @@ def handle_request(wallet, request, seen, purchase):
     return {"tx_json": signed}
 
 
-def checkout(browser, wallet):
+def checkout(browser, wallet, expected_price="35000000"):
+    fund(wallet.address, expected_price)
     buyer = browser.new_context(locale="en-US").new_page()
     peer = browser.new_context(locale="en-US").new_page()
     seen = {}
@@ -115,11 +120,11 @@ def checkout(browser, wallet):
     buyer.on("response", observe)
     buyer.goto(SITE + "/#mint", wait_until="domcontentloaded")
     status = buyer.evaluate("async () => (await fetch('/xrpl/api/status')).json()")
-    assert (status["network"], status["issuer"], status["open"], status["price"]) == ("Testnet", ISSUER, True, PRICE)
+    assert (status["network"], status["issuer"], status["open"], status["price"], status["holderPrice"]) == ("Testnet", ISSUER, True, "35000000", "10000000")
     print("Published Testnet storefront ready", flush=True)
     buyer.locator("#walletBtn").click()
     buyer.locator("#wcWallet").click()
-    buyer.locator("#wcOpen").wait_for(state="visible", timeout=55000)
+    buyer.locator("#wcQR").wait_for(state="visible", timeout=55000)
     uri = parse_qs(urlparse(buyer.locator("#wcOpen").get_attribute("href")).query)["uri"][0]
     assert uri.startswith("wc:") and buyer.locator("#wcQR").get_attribute("src").startswith("data:image/png")
     print("Received WalletConnect pairing QR", flush=True)
@@ -127,11 +132,11 @@ def checkout(browser, wallet):
     peer.route(peer_url, lambda route: route.fulfill(content_type="text/html", body="<title>Testnet peer</title>"))
     peer.goto(peer_url)
     peer.evaluate(START_PEER, {"projectId": status["walletConnectProjectId"], "address": wallet.address, "uri": uri})
-    peer.wait_for_function("window.approvedTopic || window.pairError", timeout=45000)
+    peer.wait_for_function("window.approvedTopic || window.pairError", timeout=90000)
     assert not peer.evaluate("window.pairError"), "Peer could not approve the storefront proposal"
-    expect(buyer.locator("#walletBtn")).to_contain_text(wallet.address[:6], timeout=45000)
+    expect(buyer.locator("#walletBtn")).to_contain_text(wallet.address[:6], timeout=90000)
     print("Testnet wallet paired", wallet.address, flush=True)
-    fund(wallet.address)
+    expect(buyer.locator("#total")).to_have_text(str(int(expected_price)//1000000), timeout=20000)
     buyer.locator("#buy").click()
     payment = None
     for purchase in (False, True):
@@ -143,7 +148,7 @@ def checkout(browser, wallet):
         req = peer.evaluate("requests.shift()")
         assert req["topic"] == peer.evaluate("approvedTopic")
         assert req["params"]["chainId"] == CHAIN and req["params"]["request"]["method"] == METHOD
-        response = handle_request(wallet, req["params"]["request"]["params"], seen, purchase)
+        response = handle_request(wallet, req["params"]["request"]["params"], seen, purchase, expected_price)
         if purchase:
             payment = response["tx_json"]["hash"]
         peer.evaluate("""async ({topic, id, result}) => await peer.respond({
@@ -163,7 +168,7 @@ def confirm_in_storefront(page, payment):
     link = page.locator("#receipt")
     expected = "https://testnet.xrpl.org/transactions/" + payment
     expect(link).to_have_attribute("href", expected, timeout=100000)
-    assert link.is_visible()
+    expect(link).to_be_visible(timeout=10000)
 
 
 

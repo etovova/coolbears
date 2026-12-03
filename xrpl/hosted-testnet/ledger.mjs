@@ -1,4 +1,5 @@
-import {assert, ID, ISSUER, PRICE} from './common.mjs';
+import {validMintPrice} from '../worker.mjs';
+import {assert, ID, ISSUER} from './common.mjs';
 const RPC = 'https://s.altnet.rippletest.net:51234/';
 export async function rpc(method, params = {}, allowed = []) {
   const res = await fetch(RPC, {method:'POST', headers:{'Content-Type':'application/json'},
@@ -25,12 +26,12 @@ export function newOffer(meta, draft) {
   assert(nodes.length === 1);
   const {LedgerIndex:id, NewFields:f} = nodes[0];
   assert(ID.test(id) && ID.test(f.NFTokenID) && (!draft.NFTokenID || draft.NFTokenID === f.NFTokenID) &&
-    f.Owner === ISSUER && f.Flags === 1 && f.Destination === draft.Destination && f.Amount === PRICE && f.Expiration === draft.Expiration);
+    f.Owner === ISSUER && f.Flags === 1 && f.Destination === draft.Destination && validMintPrice(draft.Amount) && f.Amount === draft.Amount && f.Expiration === draft.Expiration);
   return {id,token:f.NFTokenID};
 }
 export function matchOffer(f, row) {
   assert(f && f.NFTokenID === row.token && f.Owner === ISSUER && f.Flags === 1 &&
-    f.Amount === PRICE && f.Destination === row.buyer && f.Expiration === row.expires);
+    validMintPrice(row.price) && f.Amount === row.price && f.Destination === row.buyer && f.Expiration === row.expires);
 }
 export async function entry(row, ledger) {
   const q = typeof ledger === 'number' ? {ledger_index:ledger} : {ledger_hash:ledger.hash};

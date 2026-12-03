@@ -17,7 +17,7 @@ test('WalletConnect exposes only a valid project ID, independently of sales and 
     const status=await (await handle(new Request('https://coolbears-nfts.com/xrpl/api/status'),
       {WALLETCONNECT_PROJECT_ID:given,XAMAN_CLIENT_ID:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'})).json();
     assert.equal(status.walletConnectProjectId,want);assert.ok(status.xamanClientId);
-    assert.equal(status.open,false);assert.equal(status.price,'10000000');
+    assert.equal(status.open,false);assert.equal(status.price,'35000000');
   }
 });
 test('XRPL session must authorize the buyer, chain and signing method and be unexpired',()=>{
@@ -27,7 +27,7 @@ test('XRPL session must authorize the buyer, chain and signing method and be une
     assert.equal(sessionBuyer(s,network),null);
 });
 test('WalletConnect pairs, signs only an expired reservation and submits a single fixed-price offer',async()=>{
-  const input={provider:'walletconnect',buyer,request:crypto.randomUUID()};
+  const input={provider:'walletconnect',buyer,request:crypto.randomUUID(),maxPrice:'35000000'};
   const c=await challenge(input,'fixture',1000), calls=[], handlers={};
   const client={on:(event,fn)=>handlers[event]=fn, session:{getAll:()=>[],get:()=>session},
     async connect({requiredNamespaces}) {
@@ -56,6 +56,8 @@ test('WalletConnect pairs, signs only an expired reservation and submits a singl
   assert.equal(await wc.connect(testId,'Testnet',(...a)=>shown.push(a),signal),buyer);
   assert.deepEqual(shown,[['wc:fixture','local-QR']]);
   const signed={...input,...c,...await wc.signReservation('Testnet',buyer,c.message)};
+  assert.match(c.message,/Maximum NFT price 35 test XRP/);
+  assert.equal(await proof({...signed,maxPrice:'10000000'},'fixture',1010),false);
   assert.equal(await proof(signed,'fixture',1010),true);
   assert.equal(await proof(signed,'fixture',1240),false);
   assert.equal(await proof({...signed,request:crypto.randomUUID()},'fixture',1010),false);
@@ -65,7 +67,8 @@ test('WalletConnect pairs, signs only an expired reservation and submits a singl
   for(const patch of [{price:'1'},{id:'abc'},{validThrough:0}]) await assert.rejects(()=>wc.acceptOffer('Testnet',buyer,{...quote,...patch}));
   await assert.rejects(()=>wc.acceptOffer('Mainnet',buyer,quote));
   assert.equal(await wc.acceptOffer('Testnet',buyer,quote),'B'.repeat(64));
+  assert.equal(await wc.acceptOffer('Testnet',buyer,{...quote,price:'35000000'}),'B'.repeat(64));
   handlers.session_delete({topic});assert.deepEqual(changes,[null]);
   await assert.rejects(()=>wc.acceptOffer('Testnet',buyer,quote));
-  assert.deepEqual(calls,['AccountSet','NFTokenAcceptOffer']);
+  assert.deepEqual(calls,['AccountSet','NFTokenAcceptOffer','NFTokenAcceptOffer']);
 });

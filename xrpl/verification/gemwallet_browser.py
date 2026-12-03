@@ -16,8 +16,11 @@ from playwright.sync_api import Error as BrowserError, expect, sync_playwright
 from xrpl.wallet import Wallet
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from testnet_mint import PRICE, ISSUER, RPC, get, rpc, snapshot
+from testnet_mint import RPC, get, rpc, snapshot
 from verify_testnet_sale import verify
+
+ISSUER = "r9uqmjDy85D9Grmyk42PdWoPmaCBY6eNpP"
+PRICE = "35000000"
 
 SITE = "https://testnet.coolbears-nfts.com"
 PACKAGE = ("https://clients2.google.com/service/update2/crx?response=redirect"
@@ -91,7 +94,7 @@ def checkout(context, base, buyer, password):
     context.on("page", lambda page: page.on("framenavigated", lambda frame:
                print("Wallet screen", urlparse(frame.url).path, flush=True) if frame.url.startswith(base) else None))
     site.goto(SITE, wait_until="domcontentloaded")
-    button(site, "Mint · 10 test XRP").wait_for()
+    expect(site.locator("#buy")).to_contain_text("10–35 test XRP")
     site.bring_to_front()
     site.locator("#walletBtn").click()
     site.locator("[data-wallet=gem]").click()
@@ -115,7 +118,7 @@ def checkout(context, base, buyer, password):
         if name == "sign":
             challenge = observed["challenge"]["message"]
             assert "Wallet " + buyer.address + "\n" in challenge
-            assert "Site " + SITE + "\n" in challenge and "\nMaximum NFT price 10 test XRP\n" in challenge
+            assert "Site " + SITE + "\n" in challenge and "\nMaximum NFT price 35 test XRP\n" in challenge
             assert popup.get_by_text(challenge, exact=True).count(), "Wrong reservation displayed"
         elif name == "submit":
             order, offer = observed["mint"], observed["offer"]
@@ -148,6 +151,7 @@ def checkout(context, base, buyer, password):
                     if not popup.is_closed():
                         raise
         if not requested and buyer.address[:6] in site.locator("#walletBtn").inner_text():
+            expect(site.locator("#total")).to_have_text("35")
             site.locator("#buy").click()
             requested = True
         if "receipt" in observed and observed["receipt"].get("state") == "complete":
@@ -158,7 +162,7 @@ def checkout(context, base, buyer, password):
             reservation = observed["mint"]
             assert reservation["id"] == observed["offer"]["id"]
             assert reservation["token"] == receipt["token"]
-            settlement = verify(reservation["mint"], receipt["hash"])
+            settlement = verify(reservation["mint"], receipt["hash"], issuer=ISSUER)
             assert settlement["token"] == reservation["token"] and settlement["buyer"] == buyer.address
             accepted = get("tx", transaction=receipt["hash"])
             assert accepted["validated"] and accepted["tx_json"]["NFTokenSellOffer"] == reservation["id"]

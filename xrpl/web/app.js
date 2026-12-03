@@ -18,16 +18,15 @@ const wc=walletAdapter({origin:location.origin,onChange(buyer){
  if(wallet==='wc'){account=buyer;if(!buyer)wallet=null;render();}
 }});
 const wcText={
- en:{hint:'On this phone, open your wallet below. On another device, scan the QR code.',copy:'Copy link',copied:'Copied',soon:'Coming soon',open:'Open',manual:'Select and copy the pairing link'},
- ru:{hint:'На этом телефоне нажмите кнопку своего кошелька. С другого устройства отсканируйте QR-код.',copy:'Скопировать ссылку',copied:'Скопировано',soon:'Скоро',open:'Открыть',manual:'Выделите и скопируйте ссылку для подключения'},
- zh:{hint:'在本机上，点击下方的钱包按钮。在其他设备上，请扫描二维码。',copy:'复制链接',copied:'已复制',soon:'即将开放',open:'打开',manual:'请选择并复制配对链接'}
+ en:{hint:'Open Joey on this phone or scan the QR code with Joey on another device.',copy:'Copy link',copied:'Copied',soon:'Coming soon',open:'Open',manual:'Select and copy the pairing link'},
+ ru:{hint:'Откройте Joey на этом телефоне или отсканируйте QR-код в Joey на другом устройстве.',copy:'Скопировать ссылку',copied:'Скопировано',soon:'Скоро',open:'Открыть',manual:'Выделите и скопируйте ссылку для подключения'},
+ zh:{hint:'在本机上打开 Joey，或用另一台设备上的 Joey 扫描二维码。',copy:'复制链接',copied:'已复制',soon:'即将开放',open:'打开',manual:'请选择并复制配对链接'}
 };
 function closePairing(){
  pairing?.abort();pairing=null;pairingUri=null;
  if(!el('wcPair'))return;
  el('wcPair').hidden=true;
  el('wcQR').removeAttribute('src');
- el('wcOpen').removeAttribute('href');
  el('wcJoey')?.removeAttribute('href');
  if(el('wcManual')){
    el('wcManual').hidden=true;
@@ -38,7 +37,6 @@ function showPairing(uri,image){
  if(!dialog.open)dialog.showModal();
  pairingUri=uri;el('wcQR').src=image;
  const encoded=encodeURIComponent(uri);
- el('wcOpen').href='bifrostwallet://wc?uri='+encoded;
  if(el('wcJoey'))el('wcJoey').href='joey://settings/wc?uri='+encoded;
  el('wcCopy').textContent=wcText[lang].copy;
  el('wcPair').hidden=false;
@@ -59,29 +57,20 @@ if(el('wcCopy'))el('wcCopy').onclick=async()=>{
  }
 };
 dialog.addEventListener('close',()=>{closePairing();render();});
-// GemWallet 3.8.2 resolves a request before its popup finishes closing.
-// Queue prompts so the close event cannot reject the following wallet request.
-let gemReady=Promise.resolve();
-function gemPrompt(open) {
- const result=gemReady.then(open);
- const settle=()=>new Promise(resolve=>setTimeout(resolve,500));
- gemReady=result.then(settle,settle);
- return result;
-}
 const text=i=>copy[lang][i];
 const objKey=()=> 'coolbears.xrpl.order.'+status.network;
 const txKey=()=> 'coolbears.xrpl.pending.'+status.network;
 const mintPilot=()=>status?.network==='Testnet' && ['single-slot','collection'].includes(status.mintMode) && (location.hostname==='127.0.0.1' || (status.mintMode==='collection' && location.origin==='https://testnet.coolbears-nfts.com'));
 const testMintCopy={
- en:{mintText:'On Testnet you can buy one NFT at a time.',mintFeeNote:'Each NFT costs 10 test XRP plus the Testnet transaction fee.',button:'Mint · 10 test XRP'},
- ru:{mintText:'В тестовой сети можно купить один NFT за раз.',mintFeeNote:'Один NFT стоит 10 тестовых XRP плюс комиссия тестовой сети.',button:'Минт · 10 тестовых XRP'},
- zh:{mintText:'在测试网上每次可购买 1 个 NFT。',mintFeeNote:'每个 NFT 的价格为 10 测试 XRP，另加测试网交易费。',button:'铸造 · 10 测试 XRP'}
+ en:{mintText:'On Testnet you can buy one NFT at a time.'},
+ ru:{mintText:'В тестовой сети можно купить один NFT за раз.'},
+ zh:{mintText:'在测试网上每次可购买 1 个 NFT。'}
 };
 const batchCheckout=()=>wallet==='xaman' && !mintPilot() && status?.network==='Mainnet';
 const orderCopy={
- en:{group:'NFTs in this confirmation',confirm:'Wallet confirmations',others:'other wallets',progress:'Purchased',stop:'Finish with the NFTs already purchased',short:'There are too few available offers for this group. Try again later.'},
- ru:{group:'NFT в этом подтверждении',confirm:'Подтверждений в кошельке',others:'другие кошельки',progress:'Куплено',stop:'Завершить заказ с уже купленными NFT',short:'Для этого пакета пока недостаточно предложений. Попробуйте позже.'},
- zh:{group:'本次确认的 NFT 数量',confirm:'钱包确认次数',others:'其他钱包',progress:'已购买',stop:'保留已购买的 NFT 并结束订单',short:'当前可售 NFT 不足，请稍后重试。'}
+ en:{group:'NFTs in this confirmation',confirm:'Wallet confirmations',progress:'Purchased',stop:'Finish with the NFTs already purchased',short:'There are too few available offers for this group. Try again later.'},
+ ru:{group:'NFT в этом подтверждении',confirm:'Подтверждений в кошельке',progress:'Куплено',stop:'Завершить заказ с уже купленными NFT',short:'Для этого пакета пока недостаточно предложений. Попробуйте позже.'},
+ zh:{group:'本次确认的 NFT 数量',confirm:'钱包确认次数',progress:'已购买',stop:'保留已购买的 NFT 并结束订单',short:'当前可售 NFT 不足，请稍后重试。'}
 };
 const quantity=()=>Math.max(1,Math.min(mintPilot()?1:50,Math.floor(Number(el('qty').value)||1)));
 function salesLabel(){
@@ -91,8 +80,24 @@ function salesLabel(){
    return {en:'Test collection temporarily unavailable',ru:'Тестовая коллекция временно недоступна',zh:'测试系列暂时不可用'}[lang];
  return text(0);
 }
+const validUnit = price => price === '10000000' || price === '35000000';
+let pricingBuyer, unitDrops;
+function refreshDisplayPrice(){
+ const buyer=account;
+ if(pricingBuyer===buyer)return;
+ pricingBuyer=buyer;unitDrops=null;
+ if(!buyer || !status?.open)return;
+ api('mint-price',{buyer}).then(info=>{
+   if(account===buyer && info.buyer===buyer && validUnit(info.price)){unitDrops=info.price;render();}
+ }).catch(()=>{}); // Checkout always asks for the exact offer before opening the wallet.
+}
+function amountLabel(count){
+ return unitDrops ? String(count*Number(unitDrops)/1e6) : (count*10)+'–'+(count*35);
+}
 function render(){
- const q=order?.target ?? quantity();el('qty').value=q;el('total').textContent=q*10;
+ refreshDisplayPrice();
+ const q=order?.target ?? quantity();el('qty').value=q;el('total').textContent=amountLabel(q);
+ el('unitPrice').textContent=amountLabel(1)+' XRP';
  const remaining=q-(order?.done || 0);
  const grouped=order ? order.mode==='batch' : batchCheckout();
  const {next,confirmations}=xaman.confirmationPlan(remaining,grouped);
@@ -100,10 +105,10 @@ function render(){
  if(plan) {
    const parts=order?.done ? [words.progress+' '+order.done+' / '+q] : [];
    if(!wallet && !order && q>1 && !mintPilot() && status?.network==='Mainnet'){
-     parts.push(words.confirm+': Xaman — '+Math.ceil(q/8)+', '+words.others+' — '+q);
+     parts.push(words.confirm+': Xaman — '+Math.ceil(q/8)+', Joey — '+q);
    }else if(remaining>0 && (wallet || order) && q>1) {
      parts.push(words.confirm+': '+confirmations);
-     parts.push(words.group+': '+next+' ('+next*10+' XRP)');
+     parts.push(words.group+': '+next+' ('+amountLabel(next)+' XRP)');
    }
    plan.textContent=parts.join(' · ');
  }
@@ -111,11 +116,9 @@ function render(){
  const wcButton=el('wcWallet');
  if(wcButton){
    wcButton.disabled=!status?.walletConnectProjectId || !!pairing;
-   wcButton.textContent='WalletConnect · Joey / Bifrost'+(status&&!status.walletConnectProjectId?' · '+wcText[lang].soon:'');
+   wcButton.textContent='Joey'+(status&&!status.walletConnectProjectId?' · '+wcText[lang].soon:'');
    const words=wcText[lang];
-   const bifrostTestnet={en:'Use testnet mode in Bifrost.',ru:'Для Bifrost включите тестовый режим.',zh:'请在 Bifrost 中启用测试网模式。'};
-   el('wcHint').textContent=words.hint+(status?.network==='Testnet'?' '+bifrostTestnet[lang]:'');
-   el('wcOpen').textContent=words.open+' Bifrost';
+   el('wcHint').textContent=words.hint;
    if(el('wcJoey'))el('wcJoey').textContent=words.open+' Joey';
    if(el('wcManualLabel'))el('wcManualLabel').textContent=words.manual;
  }
@@ -129,14 +132,14 @@ function render(){
  el('walletBtn').textContent=account?account.slice(0,6)+'…'+account.slice(-4):text(3);
  buy.disabled=busy || !status || (!status.open && !pending);
  buy.textContent=pending?text(2):!status?text(8):!status.open?salesLabel():
-   mintPilot()?testMintCopy[lang].button:text(1)+' '+(!wallet && !order?q:next)*10+(status.network==='Testnet'?' test XRP':' XRP');
+   text(1)+' '+amountLabel(!wallet && !order?q:next)+(status.network==='Testnet'?' test XRP':' XRP');
  el('minted').textContent=status?status.network+' · '+(status.open?(status.network==='Testnet'?'TEST XRP':'XRP'):salesLabel()):'';
  el('qty').disabled=busy||!!pending||!!order||mintPilot();el('minus').disabled=el('qty').disabled||q<=1;el('plus').disabled=el('qty').disabled||q>=50;
 }
 function language(){
  document.documentElement.lang=lang;
  updateRarityLanguage?.(lang);
- const overrides=mintPilot()?testMintCopy[lang]:{};
+ const overrides=mintPilot()?{mintText:testMintCopy[lang].mintText}:{};
  for(const node of document.querySelectorAll('[data-i18n]')){
    const key=node.dataset.i18n;
    const value=overrides[key] ?? translations[lang][key];if(!value)continue;
@@ -163,7 +166,7 @@ async function api(name,params={},signal){
 }
 function requestKey(buyer){return 'coolbears.xrpl.collection.request.'+status.issuer+'.'+buyer}
 async function collectionRequest(buyer,resuming=false){
- if(!['gem','cross','xaman','wc'].includes(wallet))throw Error(text(8));
+ if(!['xaman','wc'].includes(wallet))throw Error(text(8));
  const key=requestKey(buyer);
  let id=storage.get(key);
  if(!id){id=crypto.randomUUID();storage.set(key,id);}
@@ -185,14 +188,15 @@ async function collectionRequest(buyer,resuming=false){
        if(i+1===tries)throw Error(text(5));
        await new Promise(resolve=>setTimeout(resolve,1800));continue;
      }
-     if(!r.ok){if(v.state==='expired')storage.set(key,null);throw Error(v.error||text(8))}
+     if(!r.ok){if(validUnit(v.price) && account===buyer){unitDrops=v.price;render();}
+       if(v.state==='expired')storage.set(key,null);throw Error(v.error||text(8))}
      return v;
    }
  };
  const isXaman=wallet==='xaman';
  const user=isXaman?xaman.session(status):null;
  if(isXaman && (!user || user.account!==buyer))throw Error('Xaman · '+text(3));
- const identity={buyer,request:id,...(isXaman?{provider:'xaman'}:wallet==='wc'?{provider:'walletconnect'}:{})};
+ const identity={buyer,request:id,maxPrice:unitDrops || '35000000',...(isXaman?{provider:'xaman'}:wallet==='wc'?{provider:'walletconnect'}:{})};
  const proof=await send('challenge',identity,user?.token);
  let pk,signature;
  if(wallet==='wc'){
@@ -200,16 +204,6 @@ async function collectionRequest(buyer,resuming=false){
      ru:'Откройте кошелёк и подпишите бронь. На этом шаге XRP не списываются.',
      zh:'请打开钱包签署预订。本步骤无需支付 XRP。'}[lang];
    pk=await wc.signReservation(status.network,buyer,proof.message);signature=pk.signature;
- }else if(wallet==='gem'){
-   pk=(await gemPrompt(()=>window.GemWalletApi.getPublicKey())).result;
-   if(pk?.address!==buyer)throw Error(text(4)+' Testnet');
-   signature=(await gemPrompt(()=>window.GemWalletApi.signMessage(proof.message))).result?.signedMessage;
- }else if(wallet==='cross'){
-   const bytes=new TextEncoder().encode(proof.message);
-   const hex=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
-   pk=(await window.CoolBearsCrossmark.methods.signInAndWait(hex))?.response?.data;
-   if(pk?.address!==buyer || pk.network?.type?.toLowerCase()!=='testnet' || pk.network?.protocol!=='XRPL')throw Error(text(4)+' Testnet');
-   signature=pk.signature;
  }
  if(!isXaman && !signature)throw Error(text(10));
  const reply=await send('mint',{...identity,expires:proof.expires,nonce:proof.nonce,tag:proof.tag,
@@ -254,22 +248,7 @@ async function connect(kind) {
    const session=xaman.session(status);
    if(!session){await xaman.authorize(status);return false;}
    account=session.account;
- }else if(kind==='gem'){
-   const sdk=window.GemWalletApi;
-   if(!(await sdk?.isInstalled())?.result?.isInstalled)throw Error('GemWallet · '+text(8));
-   const net=(await gemPrompt(()=>sdk.getNetwork())).result;
-   if(net?.chain!=='XRPL'||net.network.toLowerCase()!==status.network.toLowerCase())throw Error(text(4)+' XRPL '+status.network);
-   account=(await gemPrompt(()=>sdk.getAddress())).result?.address;
- }else{
-   const sdk=window.CoolBearsCrossmark;
-   if(!sdk?.methods?.isInstalled())throw Error('CROSSMARK · '+text(8));
-   const session=wallet===kind && sdk.methods.getAddress();
-   const res=session?null:await sdk.methods.signInAndWait();
-   const net=sdk.methods.getNetwork() || res?.response?.data?.network;
-   if(!net || String(net.type).toLowerCase()!==status.network.toLowerCase() ||
-      net.protocol!=='XRPL' || String(net.label).toLowerCase()!=='xrp ledger')throw Error(text(4)+' XRPL '+status.network);
-   account=sdk.methods.getAddress() || res?.response?.data?.address;
- }
+ }else throw Error(text(8));
  if(!/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(account||''))throw Error(text(8));
  wallet=kind;storage.set('coolbears.xrpl.wallet',kind);dialog.close();render();return true;
 }
@@ -358,7 +337,7 @@ function locked(fn){
 }
 buy.onclick=()=>locked(async()=>{
  if(busy||buy.disabled)return;
- const previous=pending, progress=order?.done;
+ const previous=pending, progress=order?.done, shownBuyer=account, shownPrice=unitDrops;
  syncCheckout();
  if(!sameRequest(previous,pending) || progress!==order?.done){render();return;}
  busy=true;render();
@@ -378,14 +357,23 @@ buy.onclick=()=>locked(async()=>{
        throw e;
      }
      if(q.offers?.length!==count || new Set(q.offers.map(o=>o.token)).size!==count ||
-        q.offers.some(o=>o.price!=='10000000' || !/^[A-F0-9]{64}$/.test(o.token) || o.validThrough!==q.validThrough))
+        q.offers.some(o=>(!validUnit(o.price) || o.price!==q.offers[0].price) || !/^[A-F0-9]{64}$/.test(o.token) || o.validThrough!==q.validThrough))
        throw Error(text(8));
      pending={buyer,offers:q.offers.map(o=>o.id),sequence:q.sequence,fee:q.fee,last:q.validThrough,network:status.network};
      try{xaman.purchaseTransaction(pending);}catch(e){pending=null;throw e;}
    }else{
      q=await selectOffer(buyer);if(!q)return;
-     if(q.price!=='10000000'||!/^[A-F0-9]{64}$/.test(q.id))throw Error(text(8));
+     if(!validUnit(q.price)||!/^[A-F0-9]{64}$/.test(q.id))throw Error(text(8));
      pending={offer:q.id,buyer,last:q.validThrough,network:status.network};
+   }
+   const quotedPrice=count>1?q.offers[0].price:q.price;
+   if(account!==buyer){pending=null;throw Error(text(3));}
+   const priceWasShown=shownBuyer===buyer && shownPrice===quotedPrice;
+   unitDrops=quotedPrice;
+   const cost=count*Number(quotedPrice)/1e6;
+   const unit=status.network==='Testnet'?'test XRP':'XRP';
+   if(!priceWasShown && !window.confirm(text(1)+' '+cost+' '+unit+' ('+count+' NFT)?')){
+     pending=null;render();return;
    }
    receipt.hidden=true;receipt.removeAttribute('href');
    if(!order){order={buyer,target,done:0,mode};storage.set(objKey(),order);}
@@ -412,10 +400,6 @@ buy.onclick=()=>locked(async()=>{
        }
        throw e;
      }
-   }else if(wallet==='gem'){hash=(await gemPrompt(()=>window.GemWalletApi.acceptNFTOffer({NFTokenSellOffer:q.id,lastLedgerSequence:q.validThrough}))).result?.hash;}
-   else{
-     const reply=await window.CoolBearsCrossmark.methods.signAndSubmitAndWait({TransactionType:'NFTokenAcceptOffer',Account:buyer,NFTokenSellOffer:q.id,LastLedgerSequence:q.validThrough});
-     hash=reply.response?.data?.resp?.result?.hash || reply.response?.data?.resp?.result?.tx_json?.hash;
    }
    if(hash && /^[a-f\d]{64}$/i.test(hash)){pending.hash=hash.toUpperCase();storage.set(txKey(),pending);}
    await check();
