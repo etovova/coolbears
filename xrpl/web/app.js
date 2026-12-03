@@ -141,7 +141,7 @@ if(el('finishOrder'))el('finishOrder').onclick=()=>locked(async()=>{
  if(!busy && !pending && order?.done){order=null;storage.set(objKey(),null);message.textContent='';render();}
 });
 el('qty').oninput=()=>{if(el('qty').value!=='')render();};
-el('qty').onchange=render;el('backTop').onclick=()=>scrollTo({top:0,behavior:'smooth'});
+el('qty').onchange=render;
 addEventListener('scroll',()=>el('backTop').classList.toggle('show',scrollY>400),{passive:true});
 async function api(name,params={},signal){
  const url=new URL('/xrpl/api/'+name,location.origin);for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);

@@ -11,11 +11,11 @@ const labels = {
 function labelNavigation() {
   const [homeLabel, menuLabel, topLabel] = labels[document.documentElement.lang] || labels.en;
   for (const link of homeLinks) {
-    link.title = homeLabel;
-    link.setAttribute('aria-label', homeLabel);
+    const label = link.id === 'backTop' ? topLabel : homeLabel;
+    link.title = label;
+    link.setAttribute('aria-label', label);
   }
   navigation.setAttribute('aria-label', menuLabel);
-  document.getElementById('backTop').setAttribute('aria-label', topLabel);
 }
 
 function measureHeader() {

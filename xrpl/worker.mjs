@@ -26,7 +26,13 @@ export const OWNER = 'ra7rAR24tKDsbmaJmikRjgCpoPZtFHsaJr';
 const ID = /^[A-F0-9]{64}$/;
 const internalOrigin = 'https://private.invalid/internal/';
 const encoder = new TextEncoder();
+const presentationImages = new Map([
+  ['hero-768-5f23ff0e57.webp', 'image/webp'],
+  ['hero-1254-08b887f848.webp', 'image/webp'],
+  ['collection-loop-5715915ca5.avif', 'image/avif']
+]);
 const publicFiles = new Map([
+  ...Array.from(presentationImages, ([name, type]) => ['/xrpl/'+name, [name, type]]),
   ['/', ['home.html', 'text/html; charset=utf-8']],
   ['/assets/brand/gallery-20261003.png',['gallery.png','image/png']],
   ['/assets/brand/hero-20261003.png',['hero.png','image/png']],
@@ -408,6 +414,8 @@ export async function handle(request,env,now=Date.now()) {
       const [name,type]=publicFiles.get(path);const a=await retrieve(env,name);
       if (a.status!==200) throw Error('Site asset unavailable');
       result=response(a.body,type);
+      if (presentationImages.has(name)) result.headers.set('Cache-Control','public, max-age=31536000, immutable');
+      if (name==='navigation.mjs' || name==='site.css') result.headers.set('Cache-Control','public, max-age=60, must-revalidate');
       if (name==='gallery-cover.webp') result.headers.set('Cache-Control','public, max-age=86400');
       if (name==='home.html') result.headers.set('Content-Security-Policy',security['Content-Security-Policy'].replace('https://xumm.app;',
         'https://xumm.app wss://relay.walletconnect.org wss://relay.walletconnect.com https://verify.walletconnect.com https://verify.walletconnect.org; frame-src https://verify.walletconnect.com https://verify.walletconnect.org;'));
