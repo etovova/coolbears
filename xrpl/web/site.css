@@ -75,7 +75,7 @@ body.wallet-open .back-top{display:none!important}
 .rarity-result table{border-collapse:collapse;font-variant-numeric:tabular-nums}
 .rarity-result th,.rarity-result td{padding:.45rem .55rem;text-align:start;border-bottom:1px solid currentColor}
 
-.nav .brand,.footer-mark{display:inline-flex;align-items:center}
+.nav .brand,.legal .brand,.footer-mark{display:inline-flex;align-items:center;min-height:44px}
 .navlinks a:hover,.footer-links a:hover{color:#ffd51f}
 a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #ffd51f;outline-offset:3px}
 #top:focus{outline:none}
