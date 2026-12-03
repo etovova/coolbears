@@ -1,5 +1,5 @@
 export const ORIGIN = 'https://testnet.coolbears-nfts.com';
-export const ISSUER = 'rEoKftiFRwknRDkbV2zURNc6KmhJoBxtaC';
+export const ISSUER = 'r9uqmjDy85D9Grmyk42PdWoPmaCBY6eNpP';
 export const METADATA = 'https://coolbears-nfts.com';
 export const PRICE = '10000000';
 export const ID = /^[A-F0-9]{64}$/;

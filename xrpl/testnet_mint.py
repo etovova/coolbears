@@ -32,13 +32,13 @@ def snapshot():
     return ledger
 
 
-def directed_offer(meta, buyer=BUYER):
+def directed_offer(meta, buyer=BUYER, issuer=ISSUER):
     offers = [n["CreatedNode"] for n in meta["AffectedNodes"]
               if n.get("CreatedNode", {}).get("LedgerEntryType") == "NFTokenOffer"]
     if len(offers) != 1:
         raise ValueError("Expected one offer")
     fields = offers[0]["NewFields"]
-    if (fields["Owner"], fields["Destination"], fields["Amount"], fields["Flags"]) != (ISSUER, buyer, PRICE, 1):
+    if (fields["Owner"], fields["Destination"], fields["Amount"], fields["Flags"]) != (issuer, buyer, PRICE, 1):
         raise ValueError("Unexpected sale terms")
     return {"id": offers[0]["LedgerIndex"], "token": fields["NFTokenID"]}
 

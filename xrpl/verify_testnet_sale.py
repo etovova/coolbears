@@ -8,7 +8,7 @@ from ipfs_nft import HIDDEN, choose_root
 from testnet_mint import ISSUER, PRICE, directed_offer, get
 
 
-def verify(mint_hash, payment_hash, reveal_report=None):
+def verify(mint_hash, payment_hash, reveal_report=None, issuer=ISSUER):
     if not all(re.fullmatch("[A-F0-9]{64}", h) for h in (mint_hash,payment_hash)):
         raise ValueError("Expected two transaction hashes")
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -21,7 +21,7 @@ def verify(mint_hash, payment_hash, reveal_report=None):
     source,buy=mint["tx_json"],pay["tx_json"]
     buyer=buy["Account"]
     if (source["TransactionType"],source["Account"],source["NFTokenTaxon"],source["TransferFee"])!=(
-        "NFTokenMint",ISSUER,20270201,7000
+        "NFTokenMint",issuer,20270201,7000
     ) or source["Amount"]!=PRICE or buy["TransactionType"]!="NFTokenAcceptOffer" or buy.get("NFTokenBuyOffer"):
         raise ValueError("Unexpected collection or checkout terms")
     metadata=bytes.fromhex(source["URI"]).decode("ascii")
@@ -35,12 +35,12 @@ def verify(mint_hash, payment_hash, reveal_report=None):
     match=next((m for p in prefixes if (m:=re.fullmatch(re.escape(p)+r"([0-9]{4})\.json",metadata))),None)
     if not match:
         raise ValueError("Unexpected metadata address")
-    original=directed_offer(mint["meta"],source["Destination"])
+    original=directed_offer(mint["meta"],source["Destination"],issuer)
     index=buy["NFTokenSellOffer"]
     paid=[a["DeletedNode"]["FinalFields"] for a in pay["meta"]["AffectedNodes"]
           if a.get("DeletedNode",{}).get("LedgerIndex")==index and a["DeletedNode"]["LedgerEntryType"]=="NFTokenOffer"]
     if len(paid)!=1 or (paid[0]["Amount"],paid[0]["Owner"],paid[0]["Destination"],paid[0]["NFTokenID"])!=(
-            PRICE,ISSUER,buyer,original["token"]
+            PRICE,issuer,buyer,original["token"]
     ):
         raise ValueError("Purchased offer does not match the minted token")
     changes={}
@@ -50,7 +50,7 @@ def verify(mint_hash, payment_hash, reveal_report=None):
             fields=node["FinalFields"]
             before=node["PreviousFields"].get("Balance",fields["Balance"])
             changes[fields["Account"]]=int(fields["Balance"])-int(before)
-    if changes.get(ISSUER)!=int(PRICE) or changes.get(buyer)!=-int(PRICE)-int(buy["Fee"]):
+    if changes.get(issuer)!=int(PRICE) or changes.get(buyer)!=-int(PRICE)-int(buy["Fee"]):
         raise ValueError("Unexpected settlement balances")
     params=dict(account=buyer,ledger_index=pay["ledger_index"],limit=400)
     seen=set()

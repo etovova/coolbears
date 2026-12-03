@@ -5,7 +5,7 @@ import {rpc} from './ledger.mjs';
 export const RESET_HASH = '3A0F22236D398D433F8D2F217458A143A95B557B00EE03276D3747E9174725C0';
 const resetIndex = 9418;
 const delegate = 'rERVPWnVB94yk6szLGFpSdxkjwg5oJJ8mb';
-const delegation = 'BB7AD2FF1EC03CCF55838F8ADCE85681323765EED15D050312D3E0D923F181BF';
+const delegation = '4E35B201146FC39A65C4AA7FE4A10ADACB73215319157654074C45F047033D03';
 const required = ['NFTokenMint','NFTokenCreateOffer','NFTokenModify'];
 
 export async function inspectTestnet(call = rpc) {

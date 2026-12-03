@@ -16,10 +16,12 @@ from xrpl.wallet import Wallet
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from gemwallet_browser import read_json
-from testnet_mint import PRICE, ISSUER, RPC, get, rpc, snapshot
+from testnet_mint import ISSUER as PILOT_ISSUER
+from testnet_mint import PRICE, RPC, get, rpc, snapshot
 from verify_testnet_sale import verify
 
 SITE = "https://testnet.coolbears-nfts.com"
+ISSUER = "r9uqmjDy85D9Grmyk42PdWoPmaCBY6eNpP"
 METHOD = "xrpl_signTransaction"
 CHAIN = "xrpl:1"
 
@@ -151,9 +153,9 @@ def checkout(browser, wallet):
     receipt = seen["receipt"]
     assert receipt["state"] == "complete" and receipt["hash"] == payment
     assert peer.evaluate("requests.length") == 0
-    settlement = verify(seen["mint"]["mint"], payment)
+    settlement = verify(seen["mint"]["mint"], payment, issuer=ISSUER)
     assert settlement["buyer"] == wallet.address and settlement["token"] == receipt["token"]
-    return {**settlement, "offer": seen["offer"]["id"], "client": "Independent WalletConnect SignClient",
+    return {**settlement, "issuer": ISSUER, "offer": seen["offer"]["id"], "client": "Independent WalletConnect SignClient",
             "network": "XRPL Testnet", "site": SITE}
 
 
@@ -167,7 +169,9 @@ def confirm_in_storefront(page, payment):
 
 def check_saved_receipt(browser, record):
     sale = json.loads(record.read_text())
-    settlement = verify(sale["mint"], sale["payment"])
+    issuer = sale.get("issuer", PILOT_ISSUER)
+    assert issuer in (PILOT_ISSUER, ISSUER)
+    settlement = verify(sale["mint"], sale["payment"], issuer=issuer)
     assert all(sale[key] == value for key, value in settlement.items())
     tx = get("tx", transaction=sale["payment"])["tx_json"]
     assert tx["NFTokenSellOffer"] == sale["offer"]
