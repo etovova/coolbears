@@ -34,7 +34,8 @@ export function walletAdapter({loadSdk = () => import('/xrpl/walletconnect-sdk.m
   async function connect(projectId, network, show, signal) {
     const client = await clientFor(projectId);
     signal.throwIfAborted();
-    let session = client.session.getAll().find(item=>sessionBuyer(item,network));
+    let session = client.session.getAll().find(item=>
+      (item.topic===current?.topic || /\bjoey/i.test(item.peer?.metadata?.name || '')) && sessionBuyer(item,network));
     if (!session) {
       const chain=networks[network];
       if (!chain) throw Error('WalletConnect · XRPL network');
