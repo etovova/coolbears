@@ -62,3 +62,27 @@ export function mountRarity(container, initialLanguage) {
   if(/^\d{4}$/.test(slot)){input.value=slot;show(slot);}
   return next=>{lang=next;render();};
 }
+
+export function mountRanking(rows, language) {
+  if (!Array.isArray(rows) || rows.length !== 50) throw Error('Incomplete ranking');
+  const list = element('ol');
+  for (const [index, row] of rows.entries()) {
+    if (row.rank !== index + 1 || !/^\d{4}$/.test(row.slot)) throw Error('Invalid ranking');
+    const link = element('a', row.name);
+    link.href = '/xrpl/?slot=' + row.slot + '#rarity';
+    const item = element('li');
+    item.append(link, document.createTextNode(' · ' + row.score));
+    list.append(item);
+  }
+  const details = element('details');
+  details.append(element('summary', 'TOP 50'), list);
+  document.querySelector('.top50-stamp').replaceWith(details);
+  const localize = mountRarity(document.getElementById('rarity'), language);
+  const captions = {en:'Ranked by final rarity score.', ru:'Места по итоговой оценке редкости.', zh:'按最终稀有度评分排名。'};
+  const caption = document.querySelector('[data-i18n=top50Text]');
+  caption.textContent = captions[language];
+  return next => {
+    localize(next);
+    caption.textContent = captions[next];
+  };
+}

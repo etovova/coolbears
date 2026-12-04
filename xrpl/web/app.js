@@ -1,7 +1,7 @@
-import {mountRarity} from './rarity.mjs';
+import {mountRanking} from './rarity.mjs';
 import {walletAdapter} from './walletconnect.mjs';
 import * as xaman from './xaman.mjs';
-import translations from './translations.mjs';
+import translations, {translatePage} from './translations.mjs';
 const el=id=>document.getElementById(id);
 const buy=el('buy'), message=el('message'), dialog=el('walletDialog'), receipt=el('receipt');
 const storage={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
@@ -12,7 +12,7 @@ const copy={
  ru:['Продажи закрыты','Купить за','Проверить транзакцию','Подключить кошелёк','Выберите кошелёк в сети','Ожидаем подтверждения сети.','Покупка подтверждена.','Следующий NFT','Недоступно','Также взимается комиссия сети.','Транзакция отклонена или срок истёк.'],
  zh:['暂未开售','购买价格','查看交易','连接钱包','选择钱包网络','等待账本确认。','购买已确认。','下一个 NFT','暂不可用','另收网络费用。','交易已拒绝或过期。']
 };
-let status,account,wallet,busy=false,pending,order,rankingVisible=false;
+let status,account,wallet,busy=false,pending,order;
 let updateRarityLanguage, pairing, pairingUri;
 const wc=walletAdapter({origin:location.origin,onChange(buyer){
  if(wallet==='wc'){account=buyer;if(!buyer)wallet=null;render();}
@@ -121,17 +121,8 @@ function render(){
  el('qty').disabled=busy||!!pending||!!order||mintPilot();el('minus').disabled=el('qty').disabled||q<=1;el('plus').disabled=el('qty').disabled||q>=50;
 }
 function language(){
- document.documentElement.lang=lang;
+ translatePage(lang, mintPilot() ? testMintCopy[lang] : {});
  updateRarityLanguage?.(lang);
- const overrides=mintPilot()?testMintCopy[lang]:{};
- for(const node of document.querySelectorAll('[data-i18n]')){
-   const key=node.dataset.i18n;
-   const value=overrides[key] ?? translations[lang][key];if(!value)continue;
-   node.replaceChildren();
-   value.split(/<br\s*\/?>/i).forEach((part,i)=>{if(i)node.append(document.createElement('br'));node.append(document.createTextNode(part));});
- }
- document.querySelectorAll('[data-lang]').forEach(x=>x.classList.toggle('active',x.dataset.lang===lang));
- if(rankingVisible)document.querySelector('[data-i18n=top50Text]').textContent=rankingText();
  el('walletTitle').textContent=text(3);render();
 }
 document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;storage.set('coolbears.xrpl.language',lang);language();});
@@ -382,24 +373,11 @@ buy.onclick=()=>locked(async()=>{
    if(pending && !watchingReceipt && !pending.xaman?.id)backgroundReceipt();
  }
 });
-const rankingText=()=>({en:'Ranked by final rarity score.',ru:'Места по итоговой оценке редкости.',zh:'按最终稀有度评分排名。'}[lang]);
 async function loadRanking(){
  try{
    const data=await api('top50');
    if(!data.revealed){setTimeout(loadRanking,60000);return;}
-   if(!Array.isArray(data.rows)||data.rows.length!==50)throw Error('Incomplete ranking');
-   const list=document.createElement('ol');
-   for(const [index,row] of data.rows.entries()){
-     if(row.rank!==index+1||!/^\d{4}$/.test(row.slot))throw Error('Invalid ranking');
-     const item=document.createElement('li'), link=document.createElement('a');
-     link.href='/xrpl/?slot='+row.slot+'#rarity';link.textContent=row.name;
-     item.append(link,document.createTextNode(' · '+row.score));list.append(item);
-   }
-   const details=document.createElement('details'), summary=document.createElement('summary');
-   summary.textContent='TOP 50';details.append(summary,list);
-   document.querySelector('.top50-stamp').replaceWith(details);
-   updateRarityLanguage=mountRarity(el('rarity'),lang);
-   rankingVisible=true;document.querySelector('[data-i18n=top50Text]').textContent=rankingText();
+   updateRarityLanguage=mountRanking(data.rows,lang);
  }catch{setTimeout(loadRanking,60000);}
 }
 function scheduleRanking(){

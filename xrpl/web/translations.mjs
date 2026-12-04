@@ -1,5 +1,6 @@
-export default {
+const translations = {
   "en": {
+    "openDrop": "Open on First Ledger",
     "mintFeeNote": "10 XRP per NFT plus the network fee.",
     "navMint": "Mint",
     "navCollection": "Collection",
@@ -52,6 +53,7 @@ export default {
     "privacy": "Privacy"
   },
   "ru": {
+    "openDrop": "Открыть на First Ledger",
     "mintFeeNote": "10 XRP за NFT плюс комиссия сети.",
     "navMint": "Минт",
     "navCollection": "Коллекция",
@@ -104,6 +106,7 @@ export default {
     "privacy": "Конфиденциальность"
   },
   "zh": {
+    "openDrop": "在 First Ledger 上打开",
     "mintFeeNote": "每个 NFT 的价格为 10 XRP，另加网络费用。",
     "navMint": "铸造",
     "navCollection": "系列",
@@ -156,3 +159,24 @@ export default {
     "privacy": "隐私"
   }
 };
+
+export default translations;
+
+export function translatePage(language, overrides = {}) {
+  document.documentElement.lang = language;
+  for (const node of document.querySelectorAll('[data-i18n]')) {
+    const key = node.dataset.i18n;
+    const value = overrides[key] ?? translations[language][key];
+    if (!value) continue;
+    node.replaceChildren();
+    for (const [index, line] of value.split(/<br\s*\/?>/i).entries()) {
+      if (index) node.append(document.createElement('br'));
+      node.append(document.createTextNode(line));
+    }
+  }
+  for (const button of document.querySelectorAll('[data-lang]')) {
+    const active = button.dataset.lang === language;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+}

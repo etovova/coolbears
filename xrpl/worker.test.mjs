@@ -310,3 +310,25 @@ test('a batch receipt requires a validated parent and its exact NFT sales, even 
   closed=last;assert.equal((await fetchReceipt()).state,'expired');
   validated=false;assert.equal((await fetchReceipt()).state,'pending');
 });
+
+test('the public mint embeds only First Ledger and Testnet keeps its own checkout', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const env = {ASSETS:{fetch:async req => new Response(await readFile(new URL('./web/' +
+    (new URL(req.url).pathname.endsWith('/home.html') ? 'index.html' : 'testnet.html'), import.meta.url)))}};
+  for (const domain of ['coolbears-nfts.com', 'www.coolbears-nfts.com', 'testnet.coolbears-nfts.com']) {
+    for (const path of ['/', '/xrpl/']) {
+      const res = await handle(new Request('https://' + domain + path), env);
+      const html = await res.text(), csp = res.headers.get('Content-Security-Policy');
+      if (domain.startsWith('testnet.')) {
+        assert.match(html, /id="walletDialog"/);
+        assert.doesNotMatch(html + csp, /firstledger\.net/);
+      } else {
+        assert.equal((html.match(/data-drop="coolbears"/g) || []).length, 1);
+        assert.match(html, /https:\/\/nft\.firstledger\.net\/embed\/v1\.js/);
+        assert.match(csp, /frame-src https:\/\/nft\.firstledger\.net;/);
+        assert.match(csp, /script-src 'self' https:\/\/nft\.firstledger\.net\/embed\/v1\.js;/);
+        assert.doesNotMatch(html, /walletDialog|walletBtn|\/xrpl\/app\.js|id="buy"/);
+      }
+    }
+  }
+});

@@ -43,6 +43,7 @@ const publicFiles = new Map([
   ...['walletconnect.mjs','reservation-envelope.mjs','walletconnect-sdk.mjs'].map(name=>['/xrpl/'+name,[name,'text/javascript']]),
   ['/xrpl/navigation.mjs', ['navigation.mjs', 'text/javascript']],
   ['/xrpl/gallery-cover.webp', ['gallery-cover.webp', 'image/webp']],
+  ['/xrpl/firstledger.mjs', ['firstledger.mjs', 'text/javascript']],
   ['/xrpl/app.js', ['app.js', 'text/javascript']],
   ['/xrpl/wallet.js', ['wallet.js', 'text/javascript']],
   ['/xrpl/crossmark.js', ['crossmark.js','text/javascript']],
@@ -411,18 +412,26 @@ export async function handle(request,env,now=Date.now()) {
     } else if (ownerSign) {
       result = await createOwnerRequest(request,env);
     } else if (publicFiles.has(path)) {
-      const [name,type]=publicFiles.get(path);const a=await retrieve(env,name);
+      const [name,type]=publicFiles.get(path);
+      const firstLedgerHome = name === 'home.html' && (ownerHost || url.hostname === 'www.coolbears-nfts.com');
+      const asset = name === 'home.html' && !firstLedgerHome ? 'testnet.html' : name;
+      const a=await retrieve(env,asset);
       if (a.status!==200) throw Error('Site asset unavailable');
       result=response(a.body,type);
       if (presentationImages.has(name)) result.headers.set('Cache-Control','public, max-age=31536000, immutable');
       if (name==='navigation.mjs' || name==='site.css') result.headers.set('Cache-Control','public, max-age=60, must-revalidate');
       if (name==='gallery-cover.webp') result.headers.set('Cache-Control','public, max-age=86400');
-      if (name==='home.html') result.headers.set('Content-Security-Policy',security['Content-Security-Policy'].replace('https://xumm.app;',
+      if (firstLedgerHome) {
+        result.headers.set('Content-Security-Policy', "default-src 'none'; script-src 'self' https://nft.firstledger.net/embed/v1.js; frame-src https://nft.firstledger.net; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+      } else if (name==='home.html') result.headers.set('Content-Security-Policy',security['Content-Security-Policy'].replace('https://xumm.app;',
         'https://xumm.app wss://relay.walletconnect.org wss://relay.walletconnect.com https://verify.walletconnect.com https://verify.walletconnect.org; frame-src https://verify.walletconnect.com https://verify.walletconnect.org;'));
     } else if (path.startsWith('/xrpl/metadata/') || path.startsWith('/xrpl/art/')) {
       result=await metadata(env,path,url.origin,now);
     } else if (path==='/xrpl/api/top50') {
-      if (now<REVEAL_AT) result=json({revealed:false});
+      if (now<REVEAL_AT) {
+        result=json({revealed:false});
+        result.headers.set('Retry-After', String(Math.ceil((REVEAL_AT-now)/1000)));
+      }
       else result=json({revealed:true,rows:await readRanking(env)});
     } else if (path==='/xrpl/api/storage-check' && env.STORAGE_CHECK &&
                request.headers.get('Authorization')==='Bearer '+env.STORAGE_CHECK) {
