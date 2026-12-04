@@ -81,6 +81,13 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #ff
 #top:focus{outline:none}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
-.drop-link{color:#222;text-underline-offset:.2em}
-.drop-widget{min-width:0;width:100%}
+.mint-drop{display:flex;align-items:center;justify-content:space-between;gap:2rem}
+.mint-drop .kicker{color:#544600}
+.mint-drop h2{margin-bottom:0}
+.mint-drop-button{min-height:54px;min-width:clamp(12rem,24vw,18rem);border-color:#111;box-shadow:5px 5px 0 #111;font-size:1.125rem}
+.mint-drop-button:focus-visible{outline-color:#111;outline-offset:7px}
+@media (max-width:650px){
+  .mint-drop{flex-direction:column;align-items:stretch;gap:1.5rem}
+  .mint-drop-button{margin-right:5px}
+}
 .drop-stats{grid-template-columns:repeat(2,minmax(0,1fr))}

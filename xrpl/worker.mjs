@@ -422,7 +422,7 @@ export async function handle(request,env,now=Date.now()) {
       if (name==='navigation.mjs' || name==='site.css') result.headers.set('Cache-Control','public, max-age=60, must-revalidate');
       if (name==='gallery-cover.webp') result.headers.set('Cache-Control','public, max-age=86400');
       if (firstLedgerHome) {
-        result.headers.set('Content-Security-Policy', "default-src 'none'; script-src 'self' https://nft.firstledger.net/embed/v1.js; frame-src https://nft.firstledger.net; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+        result.headers.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
       } else if (name==='home.html') result.headers.set('Content-Security-Policy',security['Content-Security-Policy'].replace('https://xumm.app;',
         'https://xumm.app wss://relay.walletconnect.org wss://relay.walletconnect.com https://verify.walletconnect.com https://verify.walletconnect.org; frame-src https://verify.walletconnect.com https://verify.walletconnect.org;'));
     } else if (path.startsWith('/xrpl/metadata/') || path.startsWith('/xrpl/art/')) {

@@ -1,6 +1,5 @@
 const translations = {
   "en": {
-    "openDrop": "Open on First Ledger",
     "mintFeeNote": "10 XRP per NFT plus the network fee.",
     "navMint": "Mint",
     "navCollection": "Collection",
@@ -53,7 +52,6 @@ const translations = {
     "privacy": "Privacy"
   },
   "ru": {
-    "openDrop": "Открыть на First Ledger",
     "mintFeeNote": "10 XRP за NFT плюс комиссия сети.",
     "navMint": "Минт",
     "navCollection": "Коллекция",
@@ -106,7 +104,6 @@ const translations = {
     "privacy": "Конфиденциальность"
   },
   "zh": {
-    "openDrop": "在 First Ledger 上打开",
     "mintFeeNote": "每个 NFT 的价格为 10 XRP，另加网络费用。",
     "navMint": "铸造",
     "navCollection": "系列",
